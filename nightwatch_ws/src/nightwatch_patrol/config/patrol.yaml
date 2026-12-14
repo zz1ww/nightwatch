@@ -1,0 +1,12 @@
+# 巡查航点（在 map 坐标系下，P1 建图后填写）
+patrol_node:
+  ros__parameters:
+    loop_period: 180.0          # 一圈目标时长，s
+    max_linear: 0.3             # m/s，老人场景限速
+    max_angular: 0.8            # rad/s
+    observe_radius: 3.0         # 发现人的距离阈值
+    dwell_timeout: 300.0        # 单次观察最长时长
+    waypoints:
+      x: [0.0, 6.0, 12.0, 18.0, 24.0]
+      y: [0.0, 0.0, 0.0, 0.0, 0.0]
+      yaw: [0.0, 0.0, 0.0, 0.0, 0.0]

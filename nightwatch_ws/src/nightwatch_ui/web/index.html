@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>夜巡 NightRound</title>
+<style>
+  :root {
+    --bg: #12161c; --panel: #1b212a; --line: #2c3542;
+    --text: #e8edf4; --dim: #8b97a8;
+    --l0: #2e8b57; --l1: #e8b22e; --l2: #e8722a; --l3: #d03a34;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Microsoft YaHei", "Source Han Sans", sans-serif;
+    height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; gap: 24px;
+    padding: 12px 20px; border-bottom: 1px solid var(--line);
+    font-size: 15px; color: var(--dim);
+  }
+  header .brand { font-size: 20px; font-weight: 700; color: var(--text); }
+  header .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--l0); display: inline-block; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #map { flex: 1; display: block; background: #0d1117; }
+  aside {
+    width: 340px; border-left: 1px solid var(--line);
+    padding: 20px; display: flex; flex-direction: column; gap: 18px;
+  }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card .label { font-size: 13px; color: var(--dim); }
+  .big { font-size: 64px; font-weight: 800; line-height: 1.1; }
+  .unit { font-size: 18px; color: var(--dim); margin-left: 6px; }
+  .chip { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 700; color: #fff; }
+  footer { border-top: 1px solid var(--line); max-height: 160px; overflow: auto; }
+  .row { display: flex; gap: 14px; padding: 10px 20px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .row .lv { font-weight: 700; width: 34px; }
+  .row.hot { background: rgba(208, 58, 52, .18); }
+</style>
+</head>
+<body>
+  <header>
+    <span class="brand">夜巡 NightRound</span>
+    <span>3F 东走廊</span>
+    <span><span class="dot" id="online"></span> <span id="onlineText">连接中</span></span>
+    <span id="clock">--:--:--</span>
+  </header>
+
+  <main>
+    <canvas id="map"></canvas>
+    <aside>
+      <div class="card">
+        <div class="label">当前目标</div>
+        <div id="room" style="font-size:16px;margin:6px 0 12px;">——</div>
+        <div class="label">折返次数</div>
+        <div><span class="big" id="rev">0</span><span class="unit">次</span></div>
+        <div class="label" style="margin-top:12px;">已观察</div>
+        <div id="dur" style="font-size:22px;">0′00″</div>
+        <div style="margin-top:16px;">
+          <span class="chip" id="level" style="background:var(--l0)">L0 正常</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="label">系统状态</div>
+        <div id="patrol" style="font-size:18px;margin-top:6px;">巡查中</div>
+      </div>
+    </aside>
+  </main>
+
+  <footer id="events">
+    <div class="row"><span class="lv">—</span><span>暂无事件</span></div>
+  </footer>
+
+<script>
+const cvs = document.getElementById('map');
+const ctx = cvs.getContext('2d');
+const LEVEL_COLOR = ['#2e8b57', '#e8b22e', '#e8722a', '#d03a34'];
+const LEVEL_TEXT = ['L0 正常', 'L1 关注', 'L2 警告', 'L3 紧急'];
+let state = { tracks: [], states: [], events: [], online: false };
+let trail = {};   // track_id -> [[x,y], ...]
+
+function resize() {
+  cvs.width = cvs.clientWidth * devicePixelRatio;
+  cvs.height = cvs.clientHeight * devicePixelRatio;
+}
+window.addEventListener('resize', resize);
+
+// 世界坐标 -> 画布坐标（24m x 8m 的走廊）
+function toScreen(x, y) {
+  const W = cvs.width, H = cvs.height;
+  const m = 40 * devicePixelRatio;
+  return [m + (x / 26) * (W - 2 * m), H * 0.5 - (y - 0.5) * (H * 0.35)];
+}
+
+function draw() {
+  const W = cvs.width, H = cvs.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // 走廊
+  const [x0, y0] = toScreen(0, 1.0);
+  const [x1, y1] = toScreen(24, 0.0);
+  ctx.fillStyle = '#151b23';
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.strokeStyle = '#2c3542';
+  ctx.lineWidth = 2 * devicePixelRatio;
+  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+
+  // 出口区
+  const [ex0, ey0] = toScreen(22.2, 1.0);
+  const [ex1, ey1] = toScreen(24, 0.0);
+  ctx.fillStyle = 'rgba(208,58,52,.18)';
+  ctx.fillRect(ex0, ey0, ex1 - ex0, ey1 - ey0);
+
+  // 轨迹
+  const levelOf = {};
+  (state.states || []).forEach(s => levelOf[s.track_id] = s.level);
+
+  (state.tracks || []).forEach(t => {
+    const lv = levelOf[t.id] || 0;
+    trail[t.id] = trail[t.id] || [];
+    trail[t.id].push([t.x, t.y]);
+    if (trail[t.id].length > 600) trail[t.id].shift();
+
+    ctx.strokeStyle = LEVEL_COLOR[lv];
+    ctx.lineWidth = 3 * devicePixelRatio;
+    ctx.beginPath();
+    trail[t.id].forEach(([x, y], i) => {
+      const [px, py] = toScreen(x, y);
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    });
+    ctx.stroke();
+
+    const [px, py] = toScreen(t.x, t.y);
+    ctx.fillStyle = LEVEL_COLOR[lv];
+    ctx.beginPath();
+    ctx.arc(px, py, 8 * devicePixelRatio, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  requestAnimationFrame(draw);
+}
+
+function render() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('zh-CN', {hour12: false});
+  document.getElementById('onlineText').textContent = state.online ? '在线' : '离线';
+  document.getElementById('online').style.background = state.online ? 'var(--l0)' : '#555';
+
+  const s = (state.states || [])[0];
+  if (s) {
+    document.getElementById('rev').textContent = s.reversals;
+    document.getElementById('room').textContent = s.room ? (s.room + ' 房') : '未归属';
+    const d = Math.round(s.duration);
+    document.getElementById('dur').textContent = Math.floor(d / 60) + '′' + String(d % 60).padStart(2, '0') + '″';
+    const chip = document.getElementById('level');
+    chip.textContent = LEVEL_TEXT[s.level];
+    chip.style.background = LEVEL_COLOR[s.level];
+  }
+
+  const box = document.getElementById('events');
+  if (state.events && state.events.length) {
+    box.innerHTML = state.events.map(e => `
+      <div class="row ${e.level >= 2 ? 'hot' : ''}">
+        <span class="lv" style="color:${LEVEL_COLOR[e.level]}">L${e.level}</span>
+        <span>${e.t}</span><span>${e.room || '未归属'}</span>
+        <span>折返 ${e.reversals} 次</span>
+        <span style="color:#8b97a8">${e.message}</span>
+      </div>`).join('');
+  }
+}
+
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = ev => { state = JSON.parse(ev.data); };
+  ws.onclose = () => setTimeout(connect, 3000);
+  ws.onerror = () => ws.close();
+}
+
+resize();
+draw();
+setInterval(render, 200);
+connect();
+</script>
+</body>
+</html>

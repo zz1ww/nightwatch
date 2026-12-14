@@ -1,0 +1,117 @@
+# 接口定义 v1.0（已冻结）
+
+> 改动本文件中的任何字段，需要提 PR 并在群里公告，全组当天 rebase。
+
+## 1. 消息
+
+### Track.msg —— 一个被跟踪的匿名目标
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | uint32 | 匿名轨迹 ID，每晚从 1 开始 |
+| x, y | float32 | map 坐标系，m |
+| vx, vy | float32 | m/s |
+| speed | float32 | 标量速度 |
+| heading | float32 | rad，逆时针为正 |
+| room | string | 归属房间号，未归属为 `""` |
+
+### BehaviorState.msg
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| track_id | uint32 | |
+| level | uint8 | 0 正常 / 1 关注 / 2 警告 / 3 紧急 |
+| room | string | |
+| zone | string | 当前区域名 |
+| reversals | uint16 | 折返次数 |
+| duration | float32 | 已观察时长，s |
+| exit_dwell | float32 | 出口区累计停留，s |
+| flags | uint8 | bit0 未归属 / bit1 基线缺失 |
+
+### BehaviorEvent.msg
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| event_id | string | uuid，用于去重 |
+| level | uint8 | |
+| type | string | wander / exit / cross_line / still |
+| track_id | uint32 | |
+| room | string | |
+| reversals | uint16 | |
+| duration | float32 | |
+| message | string | 直接推送的一句话 |
+
+## 2. 话题
+
+| 话题 | 类型 | 发布者 | 订阅者 | 频率 | QoS |
+|---|---|---|---|---|---|
+| `/scan` | LaserScan | 车 | 感知 | 10 Hz | **BestEffort** |
+| `/tracks` | TrackArray | 感知 | 判定 / 巡查 / UI | 10 Hz | Reliable |
+| `/behavior_state` | BehaviorStateArray | 判定 | UI | 5 Hz | Reliable |
+| `/events` | BehaviorEvent | 判定 | UI | 事件 | Reliable |
+| `/cmd_vel` | Twist | 巡查 | 车 | 10 Hz | — |
+| `/ui/command` | String | UI | 巡查 | 事件 | Reliable |
+
+> `/scan` 订阅必须使用 `rclpy.qos.qos_profile_sensor_data`。
+
+## 3. 配置文件
+
+### zones.yaml（P1 维护）
+
+```yaml
+zones:            # 区域多边形
+  - {name: corridor, type: corridor, polygon: [[x,y], ...]}
+  - {name: exit_fire, type: exit, polygon: [...]}
+  - {name: rest_area, type: rest, polygon: [...]}
+rooms:            # 房间：只需要门点和朝向
+  - {id: "302", door: [4.2, 0.5], yaw: 1.5708}
+door_lines:       # 门线：穿越即 L3
+  - {name: fire_door, p1: [22.9, 0.0], p2: [22.9, 1.0]}
+```
+
+### rules.yaml（P3 维护）
+
+```yaml
+rules:
+  L1: {reversals: 5}
+  L2: {reversals: 10, exit_dwell: 20.0, still_corridor: 180.0}
+  L3: {exit_dwell: 60.0}
+```
+
+## 4. 数据库（SQLite）
+
+```sql
+CREATE TABLE tracks(night TEXT, track_id INT, room TEXT, t REAL, x REAL, y REAL);
+CREATE TABLE events(event_id TEXT PRIMARY KEY, night TEXT, level INT, type TEXT,
+                    room TEXT, t REAL, reversals INT, duration REAL, message TEXT);
+CREATE TABLE room_baseline(room TEXT, night TEXT, max_reversals INT,
+                           PRIMARY KEY(room, night));
+```
+
+## 5. HTTP / WebSocket
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| WS | `/ws` | 5 Hz 推送 `{tracks, states, events, online}` |
+| GET | `/api/health` | 存活检查 |
+| GET | `/api/nights` | 夜列表 |
+| GET | `/api/night/{night}/tracks` | 回放轨迹 |
+| GET | `/api/night/{night}/events` | 事件列表 |
+| GET | `/api/rooms` | 房间与基线 |
+| POST | `/api/events/{id}/ack` | 护理员确认（正常/误报） |
+
+## 6. 全局约定
+
+| 项 | 约定 |
+|---|---|
+| 单位 | SI：m / s / rad |
+| 坐标系 | `map → odom → base_footprint → laser_link` |
+| 时间 | 一律 `header.stamp` |
+| 角度 | 逆时针为正 |
+| 环境变量 | `export ROS_DOMAIN_ID=42` |
+
+## 7. 变更记录
+
+| 日期 | 改了什么 | 影响 |
+|---|---|---|
+| 2026-12-14 | 初始版本 v1.0 | — |

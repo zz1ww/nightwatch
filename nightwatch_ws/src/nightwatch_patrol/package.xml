@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>nightwatch_patrol</name>
+  <version>0.1.0</version>
+  <description>巡查模块：Nav2 航点 + 驻留观察（负责人 P1）</description>
+  <maintainer email="p1@team.local">P1 车长</maintainer>
+  <license>MIT</license>
+
+  <depend>rclpy</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nightwatch_msgs</depend>
+  <exec_depend>nav2_simple_commander</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

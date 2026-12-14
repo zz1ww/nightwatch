@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>nightwatch_perception</name>
+  <version>0.1.0</version>
+  <description>感知模块：/scan -> /tracks（负责人 P2）</description>
+  <maintainer email="p2@team.local">P2 感知</maintainer>
+  <license>MIT</license>
+
+  <depend>rclpy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>nightwatch_msgs</depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

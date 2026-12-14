@@ -1,0 +1,14 @@
+# 判定阈值（负责人 P3 维护，改动需评审）
+rules:
+  L1:
+    reversals: 5
+  L2:
+    reversals: 10
+    exit_dwell: 20.0
+    still_corridor: 180.0
+  L3:
+    exit_dwell: 60.0
+
+night_window: ["20:00", "06:00"]
+episode_merge_gap: 300.0
+alert_dedup_window: 1800.0

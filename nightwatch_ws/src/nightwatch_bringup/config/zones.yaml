@@ -1,0 +1,23 @@
+# 区域与房间标注（负责人 P1，用 label_room 工具生成）
+# 坐标系：map
+# 房间只需要「门的位置 + 朝向」，房间内部是盲区，不需要多边形
+
+zones:
+  - name: corridor
+    type: corridor
+    polygon: [[0.0, 0.0], [24.0, 0.0], [24.0, 1.0], [0.0, 1.0]]
+  - name: exit_fire
+    type: exit
+    polygon: [[22.2, 0.0], [24.0, 0.0], [24.0, 1.0], [22.2, 1.0]]
+  - name: rest_area
+    type: rest
+    polygon: [[15.0, 0.0], [16.4, 0.0], [16.4, 1.0], [15.0, 1.0]]
+
+rooms:
+  - {id: "301", door: [1.2, 0.5], yaw: 1.5708}
+  - {id: "302", door: [4.2, 0.5], yaw: 1.5708}
+  - {id: "303", door: [7.2, 0.5], yaw: 1.5708}
+  - {id: "304", door: [10.2, 0.5], yaw: 1.5708}
+
+door_lines:
+  - {name: fire_door, p1: [22.9, 0.0], p2: [22.9, 1.0]}

@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>nightwatch_behavior</name>
+  <version>0.1.0</version>
+  <description>判定模块：/tracks -> /behavior_state, /events（负责人 P3）</description>
+  <maintainer email="p3@team.local">P3 判定</maintainer>
+  <license>MIT</license>
+
+  <depend>rclpy</depend>
+  <depend>std_msgs</depend>
+  <depend>nightwatch_msgs</depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

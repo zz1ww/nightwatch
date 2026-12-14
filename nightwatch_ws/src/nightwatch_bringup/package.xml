@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>nightwatch_bringup</name>
+  <version>0.1.0</version>
+  <description>启动与配置（负责人 P1）</description>
+  <maintainer email="p1@team.local">P1 车长</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>nightwatch_perception</exec_depend>
+  <exec_depend>nightwatch_behavior</exec_depend>
+  <exec_depend>nightwatch_patrol</exec_depend>
+  <exec_depend>nightwatch_ui</exec_depend>
+  <exec_depend>nightwatch_tools</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

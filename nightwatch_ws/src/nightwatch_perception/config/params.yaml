@@ -1,0 +1,12 @@
+perception_node:
+  ros__parameters:
+    max_range: 6.0
+    min_range: 0.15
+    split_dist: 0.12
+    leg_width_min: 0.06
+    leg_width_max: 0.45
+    pair_dist_min: 0.20
+    pair_dist_max: 0.60
+    assoc_gate: 0.6
+    confirm_hits: 3
+    max_misses: 5

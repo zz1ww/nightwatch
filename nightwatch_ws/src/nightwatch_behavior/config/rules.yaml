@@ -9,6 +9,16 @@ rules:
   L3:
     exit_dwell: 60.0
 
+# 算法参数（P3 维护；建议值，后续按真实轨迹在阶段 4 调参）
+params:
+  still_speed: 0.10              # m/s，低于此速度视为静止
+  room_max_dist: 5.0             # m，最近房门归属的最大距离
+  corridor_filter_window: 2.0    # s，一维投影的滑动平均窗
+  reversal_min_amp: 1.0          # m，相邻极值的最小幅度差
+  reversal_min_gap: 3.0          # s，相邻确认极值的最小时间间隔
+  track_timeout: 1.0             # s，轨迹消失多久后清理
+  eval_dt_max: 0.5               # s，单次累计 dt 上限
+
 night_window: ["20:00", "06:00"]
 episode_merge_gap: 300.0
 alert_dedup_window: 1800.0

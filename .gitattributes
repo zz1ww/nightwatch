@@ -1,4 +1,4 @@
-﻿# 统一换行，避免 Windows / Ubuntu 混用产生无意义的 diff
+# 统一换行，避免 Windows / Ubuntu 混用产生无意义的 diff
 * text=auto eol=lf
 
 *.png binary

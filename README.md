@@ -131,7 +131,7 @@ ros2 launch nightwatch_bringup bringup_real.launch.py
 | `nightwatch_patrol` | P1 车长 | Nav2 + `/tracks` | `/cmd_vel` |
 | `nightwatch_ui` | P0 + P4 | 全部话题 + 数据库 | 网页 / 推送 |
 | `nightwatch_bringup` | P1 车长 | — | launch / 配置 |
-| `nightwatch_tools` | P6 文档 | — | 假数据 / 标注 / 指标 |
+| `nightwatch_tools` | P5 文档 | — | 假数据 / 标注 / 指标 |
 
 ---
 
@@ -166,3 +166,25 @@ ros2 launch nightwatch_bringup bringup_real.launch.py
 | 界面空白 | 后端没起，或 WebSocket 地址写错 |
 | 车连不上 | 虚拟机网卡没设桥接 / `udpserver_ip` 配的不是当前电脑 IP |
 | 话题串到别人机器 | 所有人统一 `export ROS_DOMAIN_ID=42` |
+
+---
+
+## 9. 后端配置（P0）
+
+后端 `nightwatch_ui` 通过环境变量配置：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `NIGHTWATCH_DB` | `nightwatch.db` | SQLite 文件路径 |
+| `NIGHTWATCH_WEBHOOK` | 空（禁用） | 飞书 / 企业微信群机器人地址，L2/L3 事件自动推送 |
+| `NIGHTWATCH_TZ` | `Asia/Shanghai` | 夜班边界时区 |
+
+```bash
+# 启动后端（可单独起，也可用 bringup_fake / bringup_real）
+export NIGHTWATCH_WEBHOOK='https://open.feishu.cn/open-apis/bot/v2/hook/xxxxxxxx'
+ros2 run nightwatch_ui server
+```
+
+- 浏览器打开 `http://<上位机IP>:8000`
+- 数据库文件在启动目录下（或用 `NIGHTWATCH_DB` 指定）
+- 后端单测：`cd nightwatch_ws/src/nightwatch_ui && python3 -m unittest discover -s test`

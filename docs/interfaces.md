@@ -83,10 +83,15 @@ rules:
 ```sql
 CREATE TABLE tracks(night TEXT, track_id INT, room TEXT, t REAL, x REAL, y REAL);
 CREATE TABLE events(event_id TEXT PRIMARY KEY, night TEXT, level INT, type TEXT,
-                    room TEXT, t REAL, reversals INT, duration REAL, message TEXT);
+                    room TEXT, t REAL, reversals INT, duration REAL, message TEXT,
+                    ack TEXT);
 CREATE TABLE room_baseline(room TEXT, night TEXT, max_reversals INT,
                            PRIMARY KEY(room, night));
 ```
+
+- `ack`：`normal` / `false_alarm`，未确认为 `NULL`
+- `night` 边界按 Asia/Shanghai 计算（可用 `NIGHTWATCH_TZ` 覆盖，避免虚拟机 UTC 导致夜班偏移）
+- `room_baseline` 每夜每房间一行，记录该夜最大折返数；未出现的夜不写行
 
 ## 5. HTTP / WebSocket
 
@@ -148,7 +153,7 @@ CREATE TABLE room_baseline(room TEXT, night TEXT, max_reversals INT,
 **POST `/api/events/{event_id}/ack`**
 
 ```json
-请求 {"label": "normal" | "false_alarm"}
+请求 {"label": "normal" | "false_alarm"}   # 可省略请求体，省略时记为 normal
 返回 {"ok": true}
 ```
 
@@ -159,6 +164,14 @@ CREATE TABLE room_baseline(room TEXT, night TEXT, max_reversals INT,
 ```json
 {"ok": true, "age": 0.3}
 ```
+
+### 5.3 后端环境变量
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `NIGHTWATCH_DB` | `nightwatch.db` | SQLite 文件路径（相对当前工作目录） |
+| `NIGHTWATCH_WEBHOOK` | 空（禁用） | 飞书 / 企业微信群机器人地址；L2/L3 事件自动推送 |
+| `NIGHTWATCH_TZ` | `Asia/Shanghai` | 夜班边界的时区 |
 
 ## 6. 全局约定
 
@@ -176,3 +189,4 @@ CREATE TABLE room_baseline(room TEXT, night TEXT, max_reversals INT,
 |---|---|---|
 | 2026-12-14 | 初始版本 v1.0 | — |
 | 2026-12-17 | 明确 HTTP JSON 字段与 `night`/`t` 语义（P0 与 P4 确认） | P0 按此实现 `server.py`，P4 按此对接 |
+| 2026-12-17 | P0 实现后端：events 增加 `ack` 列；新增 `NIGHTWATCH_DB` / `NIGHTWATCH_WEBHOOK` / `NIGHTWATCH_TZ` 环境变量 | 无破坏性变更 |

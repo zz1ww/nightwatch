@@ -172,6 +172,7 @@
   .room-num.base { font-size: 44px; color: #b8c4d6; }
   .sep { color: var(--dim); font-size: 22px; margin: 0 4px; }
   .room-sub { margin-top: 8px; font-size: 13px; color: var(--dim); }
+  .baseline-na { font-size: 22px; font-weight: 700; color: var(--l1); }
 
   @media (max-width: 900px) {
     aside { width: 300px; flex-basis: 300px; }
@@ -383,6 +384,9 @@
   function dateStr(d) {
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   }
+  function roomLabel(room) {
+    return room ? (room + ' 房') : '未归属';
+  }
 
   // ============================================================
   // 实时数据（WebSocket）
@@ -390,7 +394,7 @@
   const wsState = { t: '', tracks: [], states: [], events: [], patrol: {}, online: false };
   const trails = new Map();     // track_id -> [[x,y], ...]
   const lastSeen = new Map();   // track_id -> performance.now()
-  const ackedEvents = new Set();
+  const ackedEvents = new Map();   // event_id -> 'normal' | 'false_alarm'
   let selectedTrack = null;
   let seenEventIds = null;      // 用于判断“新事件”触发提示音
   let soundOn = true;
@@ -741,12 +745,13 @@
     box.innerHTML = events.map(e => {
       const lv = Math.max(0, Math.min(3, Number(e.level) || 0));
       const col = LEVEL_COLOR[lv];
-      const acked = ackedEvents.has(e.event_id);
+      const ackLabel = ackedEvents.get(e.event_id);
       let act = '';
       if (lv >= 2 && e.event_id) {
-        act = acked
-          ? '<span class="acked">已确认</span>'
-          : '<button class="ack-btn" data-ack="' + escHtml(e.event_id) + '">确认</button>';
+        act = ackLabel
+          ? '<span class="acked">' + (ackLabel === 'false_alarm' ? '已标误报' : '已确认') + '</span>'
+          : '<button class="ack-btn" data-ack="' + escHtml(e.event_id) + '" data-label="normal">正常</button> ' +
+            '<button class="ack-btn" data-ack="' + escHtml(e.event_id) + '" data-label="false_alarm">误报</button>';
       }
       return '<div class="row' + (lv >= 2 ? ' hot' : '') + '">' +
         '<span class="lv" style="color:' + col + '">L' + lv + '</span>' +
@@ -763,11 +768,14 @@
     const btn = ev.target.closest('[data-ack]');
     if (!btn) return;
     const id = btn.getAttribute('data-ack');
+    const label = btn.getAttribute('data-label') || 'normal';
     btn.disabled = true;
     try {
-      await ackEvent(id);
-      ackedEvents.add(id);
-      btn.outerHTML = '<span class="acked">已确认</span>';
+      await ackEvent(id, label);
+      ackedEvents.set(id, label);
+      // 契约：pending = 最近一夜 level>=2 且未 ack 的事件；ack 后档案页的 pending 会变化
+      if (route === 'rooms') loadRooms();
+      renderLiveEvents();
     } catch (err) {
       btn.disabled = false;
       btn.textContent = '重试';
@@ -782,9 +790,13 @@
     renderMonitor();
   });
 
-  async function ackEvent(id) {
+  async function ackEvent(id, label) {
     if (MOCK) { await delay(60); return { ok: true }; }
-    const r = await fetch('/api/events/' + encodeURIComponent(id) + '/ack', { method: 'POST' });
+    const r = await fetch('/api/events/' + encodeURIComponent(id) + '/ack', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label: label || 'normal' }),
+    });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json().catch(() => ({ ok: true }));
   }
@@ -1088,7 +1100,8 @@
   function normalizeRooms(raw) {
     const list = Array.isArray(raw) ? raw : ((raw && Array.isArray(raw.rooms)) ? raw.rooms : []);
     return list.map(r => {
-      const room = String(r.room !== undefined ? r.room : (r.id !== undefined ? r.id : '—'));
+      // 契约：room 未归属为 ""；默认给 "" 而不是占位符
+      const room = String(r.room !== undefined ? r.room : (r.id !== undefined ? r.id : ''));
       const last = Number(
         r.last_night_reversals !== undefined ? r.last_night_reversals :
         r.last_night !== undefined ? r.last_night :
@@ -1098,11 +1111,21 @@
                      (r.median !== undefined) ? r.median :
                      (r.baseline_reversals !== undefined) ? r.baseline_reversals : null;
       baseline = (baseline === null || baseline === undefined || baseline === '') ? null : Number(baseline);
+      if (baseline !== null && !isFinite(baseline)) baseline = null;
       const nights = Number(r.nights !== undefined ? r.nights : (r.night_count !== undefined ? r.night_count : 0)) || 0;
-      const ready = (r.baseline_ready !== undefined) ? !!r.baseline_ready : (baseline !== null && nights >= 3);
+      // 契约：baseline 未就绪时为 null；此时显示"基线待建立"
+      const ready = (r.baseline_ready !== undefined)
+        ? (!!r.baseline_ready && baseline !== null)
+        : (baseline !== null && nights >= 3);
       const pending = !!(r.pending !== undefined ? r.pending : (r.unconfirmed !== undefined ? r.unconfirmed : false));
       return { room: room, last: last, baseline: baseline, nights: nights, ready: ready, pending: pending };
-    }).sort((a, b) => a.room.localeCompare(b.room));
+    }).sort((a, b) => {
+      // 契约：rooms 按 room 升序；room=""（未归属）固定排最后
+      if (a.room === b.room) return 0;
+      if (a.room === '') return 1;
+      if (b.room === '') return -1;
+      return a.room.localeCompare(b.room);
+    });
   }
 
   async function loadRooms() {
@@ -1129,7 +1152,7 @@
       pbox.classList.remove('hidden');
       pbox.innerHTML = '<div class="pending-title">待确认归属（' + pending.length + '）</div>' +
         '<div class="pending-list">' +
-        pending.map(r => '<span class="pending-chip">' + escHtml(r.room) + ' 房 · 存在未归属轨迹</span>').join('') +
+        pending.map(r => '<span class="pending-chip">' + escHtml(roomLabel(r.room)) + ' · 最近一夜有未确认告警</span>').join('') +
         '</div>';
     } else {
       pbox.classList.add('hidden');
@@ -1146,15 +1169,17 @@
       badges.push(r.ready ? '<span class="badge ok">基线已建立</span>' : '<span class="badge warn">基线待建立</span>');
       if (r.pending) badges.push('<span class="badge warn">待确认归属</span>');
       if (hot) badges.push('<span class="badge danger">高于基线</span>');
-      const baseStr = r.baseline === null ? '—' : fmtNum(r.baseline);
+      // 契约：baseline 为 null → 显示"基线待建立"
+      const lineHtml = (r.baseline === null)
+        ? '昨夜 <span class="room-num">' + r.last + '</span> 次 <span class="sep">/</span> <span class="baseline-na">基线待建立</span>'
+        : '昨夜 <span class="room-num">' + r.last + '</span> 次 <span class="sep">/</span> 基线 <span class="room-num base">' + escHtml(fmtNum(r.baseline)) + '</span> 次';
       return '<div class="room-card' + (hot ? ' hot' : '') + '">' +
         '<div class="room-card-head">' +
-          '<span class="room-id">' + escHtml(r.room) + ' 房</span>' +
+          '<span class="room-id">' + escHtml(roomLabel(r.room)) + '</span>' +
           '<span class="room-badges">' + badges.join('') + '</span>' +
         '</div>' +
-        '<div class="room-line">昨夜 <span class="room-num">' + r.last + '</span> 次 ' +
-          '<span class="sep">/</span> 基线 <span class="room-num base">' + escHtml(baseStr) + '</span> 次</div>' +
-        '<div class="room-sub">近 ' + r.nights + ' 夜记录' + (hot ? ' · 明显高于基线' : '') + '</div>' +
+        '<div class="room-line">' + lineHtml + '</div>' +
+        '<div class="room-sub">' + (r.room ? ('近 ' + r.nights + ' 夜记录') : '未归属轨迹汇总') + (hot ? ' · 明显高于基线' : '') + '</div>' +
         '</div>';
     }).join('');
   }
@@ -1390,6 +1415,7 @@
     { room: '302', last_night_reversals: 11, baseline: 2.0, nights: 5, baseline_ready: true, pending: false },
     { room: '303', last_night_reversals: 0, baseline: 0.0, nights: 6, baseline_ready: true, pending: false },
     { room: '304', last_night_reversals: 2, baseline: null, nights: 1, baseline_ready: false, pending: true },
+    { room: '', last_night_reversals: 0, baseline: null, nights: 0, baseline_ready: false, pending: false },
   ];
 
   async function mockApi(path) {

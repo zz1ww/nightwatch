@@ -2,183 +2,1482 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>夜巡 NightRound</title>
 <style>
   :root {
     --bg: #12161c; --panel: #1b212a; --line: #2c3542;
     --text: #e8edf4; --dim: #8b97a8;
     --l0: #2e8b57; --l1: #e8b22e; --l2: #e8722a; --l3: #d03a34;
+    --accent: #4da3ff;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
   body {
     background: var(--bg); color: var(--text);
-    font-family: "Microsoft YaHei", "Source Han Sans", sans-serif;
-    height: 100vh; display: flex; flex-direction: column;
+    font-family: "Microsoft YaHei", "Source Han Sans", "PingFang SC", sans-serif;
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
   }
+  .hidden { display: none !important; }
+  button { font-family: inherit; cursor: pointer; }
+
+  /* ---------- header ---------- */
   header {
-    display: flex; align-items: center; gap: 24px;
-    padding: 12px 20px; border-bottom: 1px solid var(--line);
-    font-size: 15px; color: var(--dim);
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap; row-gap: 6px;
+    padding: 10px 20px; border-bottom: 1px solid var(--line);
+    font-size: 15px; color: var(--dim); flex: 0 0 auto;
   }
-  header .brand { font-size: 20px; font-weight: 700; color: var(--text); }
-  header .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--l0); display: inline-block; }
-  main { flex: 1; display: flex; min-height: 0; }
-  #map { flex: 1; display: block; background: #0d1117; }
+  header .brand { font-size: 20px; font-weight: 700; color: var(--text); white-space: nowrap; }
+  header .brand small { font-size: 12px; font-weight: 400; color: var(--dim); margin-left: 4px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--l0); display: inline-block; }
+  .online { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .spacer { flex: 1; }
+  .tabs { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
+  .tabs a { padding: 6px 16px; border-radius: 6px; color: var(--dim); text-decoration: none; font-weight: 600; white-space: nowrap; }
+  .tabs a:hover { color: var(--text); }
+  .tabs a.active { background: #2a3646; color: #fff; }
+  .ghost-btn { background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 7px; padding: 5px 12px; font-size: 13px; }
+  .ghost-btn:hover { color: var(--text); border-color: #4a5a70; }
+  .ghost-btn.off { opacity: .45; }
+  .mock-badge { background: #3b2f5a; color: #c9b6ff; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .chip { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 700; color: #fff; white-space: nowrap; }
+  .card .chip { font-size: 21px; padding: 8px 18px; }
+
+  .l2-bar {
+    background: linear-gradient(90deg, rgba(232,114,42,.92), rgba(208,58,52,.88));
+    color: #fff; font-weight: 700; padding: 9px 20px; font-size: 17px;
+    letter-spacing: .5px; flex: 0 0 auto;
+  }
+
+  /* ---------- views ---------- */
+  .view { flex: 1; min-height: 0; }
+  .monitor { display: flex; }
+  .canvas-wrap { flex: 1; min-width: 0; position: relative; }
+  canvas { display: block; width: 100%; height: 100%; background: #0d1117; }
   aside {
-    width: 340px; border-left: 1px solid var(--line);
-    padding: 20px; display: flex; flex-direction: column; gap: 18px;
+    width: 360px; flex: 0 0 360px; border-left: 1px solid var(--line);
+    padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
   }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
-  .card .label { font-size: 13px; color: var(--dim); }
-  .big { font-size: 64px; font-weight: 800; line-height: 1.1; }
+  .label { font-size: 13px; color: var(--dim); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; }
+  .room-tag { font-size: 20px; font-weight: 700; color: var(--text); }
+  .people-num, .big { font-size: 72px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
   .unit { font-size: 18px; color: var(--dim); margin-left: 6px; }
-  .chip { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 700; color: #fff; }
-  footer { border-top: 1px solid var(--line); max-height: 160px; overflow: auto; }
-  .row { display: flex; gap: 14px; padding: 10px 20px; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .row .lv { font-weight: 700; width: 34px; }
-  .row.hot { background: rgba(208, 58, 52, .18); }
+  .hint { font-size: 13px; color: var(--dim); margin-top: 4px; }
+  .kv { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; }
+  .kv .v { font-size: 18px; font-weight: 600; }
+  .flag { font-size: 12px; color: var(--l1); margin-left: 8px; }
+  .patrol { font-size: 20px; font-weight: 700; margin-top: 6px; }
+  .patrol.observe { color: var(--l1); }
+  .patrol.hold { color: var(--l3); }
+  .target-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .target-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .target-item:hover { border-color: #4a5a70; }
+  .target-item.sel { border-color: #4da3ff; background: rgba(77,163,255,.10); }
+
+  /* ---------- live events footer ---------- */
+  .events { border-top: 1px solid var(--line); max-height: 172px; overflow-y: auto; background: #0f1319; flex: 0 0 auto; }
+  .events .row { display: flex; align-items: center; gap: 14px; padding: 9px 20px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .events .row.hot { background: rgba(208, 58, 52, .16); }
+  .events .row .lv { font-weight: 800; width: 34px; flex: 0 0 auto; }
+  .ev-time { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .ev-room { font-weight: 600; white-space: nowrap; }
+  .ev-msg { flex: 1; color: #c8d2e0; }
+  .ev-actions { flex: 0 0 auto; }
+  .ack-btn { background: #223044; border: 1px solid #3a4b63; color: #cfe0ff; border-radius: 6px; padding: 3px 10px; font-size: 12px; }
+  .ack-btn:hover { background: #2c3f5a; }
+  .acked { color: var(--l0); font-size: 12px; }
+  .empty { color: var(--dim); padding: 16px 20px; font-size: 14px; }
+
+  /* ---------- L3 overlay ---------- */
+  .l3-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    box-shadow: inset 0 0 0 6px rgba(208,58,52,.95), inset 0 0 120px rgba(208,58,52,.40);
+    animation: l3pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes l3pulse {
+    0%, 100% { box-shadow: inset 0 0 0 6px rgba(208,58,52,.95), inset 0 0 120px rgba(208,58,52,.40); }
+    50% { box-shadow: inset 0 0 0 8px rgba(255,90,82,1), inset 0 0 180px rgba(208,58,52,.65); }
+  }
+  .l3-banner {
+    position: absolute; top: 66px; left: 50%; transform: translateX(-50%);
+    background: rgba(208,58,52,.95); color: #fff; font-size: 22px; font-weight: 800;
+    padding: 10px 26px; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.5);
+    white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* ---------- replay ---------- */
+  .replay { display: flex; flex-direction: column; }
+  .replay-toolbar {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 10px 20px; border-bottom: 1px solid var(--line);
+    font-size: 14px; color: var(--dim); flex: 0 0 auto;
+  }
+  .replay-toolbar select {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 8px; font-size: 14px; margin-left: 6px;
+  }
+  .primary-btn { background: #2b6fd6; color: #fff; border: none; border-radius: 7px; padding: 7px 18px; font-size: 14px; font-weight: 700; }
+  .primary-btn:hover { background: #3a7ee6; }
+  .replay-clock { font-size: 24px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+  .replay-body { flex: 1; min-height: 0; display: flex; }
+  .replay-canvas-wrap { flex: 1; min-width: 0; position: relative; }
+  .canvas-empty {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: var(--dim); font-size: 15px; pointer-events: none;
+  }
+  .replay-side { width: 340px; flex: 0 0 340px; border-left: 1px solid var(--line); padding: 14px 16px; overflow-y: auto; background: #10151c; }
+  .replay-events { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .rev-item {
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+    cursor: pointer; display: grid; grid-template-columns: auto auto 1fr; gap: 4px 8px; align-items: center;
+    opacity: .55;
+  }
+  .rev-item.past { opacity: 1; border-color: #3d4c60; background: rgba(255,255,255,.03); }
+  .rev-item:hover { border-color: #4da3ff; }
+  .rev-item .lv { font-weight: 800; white-space: nowrap; }
+  .rev-item .rev-t { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .rev-item .rev-msg { grid-column: 1 / -1; color: #c8d2e0; }
+  .replay-timeline { padding: 8px 20px 12px; border-top: 1px solid var(--line); flex: 0 0 auto; background: #0f1319; }
+  .ticks { position: relative; height: 16px; margin: 0 8px 4px; }
+  .ticks .tick { position: absolute; top: 1px; width: 5px; height: 14px; margin-left: -2px; border-radius: 2px; cursor: pointer; }
+  .ticks .tick:hover { transform: scaleY(1.3); }
+  #replaySlider { width: 100%; accent-color: #4da3ff; height: 22px; }
+  .time-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+  /* ---------- rooms / archive ---------- */
+  .rooms { overflow-y: auto; padding: 20px 24px; }
+  .rooms-head { display: flex; align-items: center; gap: 20px; margin-bottom: 16px; flex-wrap: wrap; }
+  .rooms-head h2 { font-size: 22px; }
+  .rooms-summary { color: var(--dim); font-size: 14px; flex: 1; }
+  .rooms-summary b { color: var(--text); }
+  .pending-box { background: rgba(232,178,46,.10); border: 1px solid rgba(232,178,46,.4); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+  .pending-title { font-weight: 700; color: var(--l1); margin-bottom: 8px; }
+  .pending-list { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pending-chip { background: rgba(232,178,46,.15); border: 1px solid rgba(232,178,46,.35); color: #f3d27a; padding: 4px 12px; border-radius: 999px; font-size: 13px; }
+  .room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .room-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .room-card.hot { border-color: rgba(208,58,52,.7); background: linear-gradient(180deg, rgba(208,58,52,.14), var(--panel)); }
+  .room-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .room-id { font-size: 24px; font-weight: 800; white-space: nowrap; }
+  .room-badges { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+  .badge.ok { background: rgba(46,139,87,.2); color: #6fd39a; }
+  .badge.warn { background: rgba(232,178,46,.18); color: #f0c95a; }
+  .badge.danger { background: rgba(208,58,52,.25); color: #ff7d76; }
+  .room-line { font-size: 16px; color: #c8d2e0; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .room-num { font-size: 56px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .room-num.base { font-size: 44px; color: #b8c4d6; }
+  .sep { color: var(--dim); font-size: 22px; margin: 0 4px; }
+  .room-sub { margin-top: 8px; font-size: 13px; color: var(--dim); }
+
+  @media (max-width: 900px) {
+    aside { width: 300px; flex-basis: 300px; }
+    .replay-side { width: 260px; flex-basis: 260px; }
+  }
+  /* 1366×768 等较矮的投影画面：压缩卡片间距，关键数字仍 ≥ 48px */
+  @media (max-height: 760px) {
+    header { padding: 7px 20px; }
+    aside { padding: 10px 12px; gap: 8px; }
+    .card { padding: 10px 12px; }
+    .label { font-size: 12px; }
+    .people-num, .big { font-size: 56px; }
+    .kv { margin-top: 3px; }
+    .kv .v { font-size: 16px; }
+    .patrol { font-size: 18px; margin-top: 2px; }
+    .card .chip { font-size: 18px; padding: 6px 14px; }
+    .events { max-height: 120px; }
+    .events .row { padding: 6px 20px; }
+  }
+  /* 视口更矮（如浏览器带书签栏/任务栏时的 1366×768）：进一步压缩，数字仍 ≥ 48px */
+  @media (max-height: 700px) {
+    aside { padding: 8px 10px; gap: 6px; }
+    .card { padding: 8px 12px; }
+    .people-num, .big { font-size: 52px; }
+    .kv { margin-top: 2px; }
+    .card .chip { font-size: 17px; padding: 4px 12px; }
+    .patrol { font-size: 17px; }
+    .events { max-height: 104px; }
+    .events .row { padding: 5px 20px; }
+  }
 </style>
 </head>
 <body>
   <header>
-    <span class="brand">夜巡 NightRound</span>
-    <span>3F 东走廊</span>
-    <span><span class="dot" id="online"></span> <span id="onlineText">连接中</span></span>
-    <span id="clock">--:--:--</span>
+    <span class="brand">夜巡 <small>NightRound</small></span>
+    <span class="loc">3F 东走廊</span>
+    <span class="online"><span class="dot" id="onlineDot"></span><span id="onlineText">连接中</span></span>
+    <span class="clock" id="clock">--:--:--</span>
+    <span class="spacer"></span>
+    <span class="chip" id="globalLevel" style="background:var(--l0)">L0 正常</span>
+    <button id="soundBtn" class="ghost-btn" title="L2/L3 报警提示音开关">🔊 提示音</button>
+    <span id="mockBadge" class="mock-badge hidden">模拟数据</span>
+    <nav class="tabs">
+      <a href="#/monitor" data-tab="monitor">监控</a>
+      <a href="#/replay" data-tab="replay">回放</a>
+      <a href="#/rooms" data-tab="rooms">档案</a>
+    </nav>
   </header>
 
-  <main>
-    <canvas id="map"></canvas>
+  <div id="l2Bar" class="l2-bar hidden"></div>
+
+  <!-- ================= 监控页 ================= -->
+  <main id="view-monitor" class="view monitor">
+    <div class="canvas-wrap"><canvas id="mapCanvas"></canvas></div>
     <aside>
       <div class="card">
-        <div class="label">当前目标</div>
-        <div id="room" style="font-size:16px;margin:6px 0 12px;">——</div>
-        <div class="label">折返次数</div>
-        <div><span class="big" id="rev">0</span><span class="unit">次</span></div>
-        <div class="label" style="margin-top:12px;">已观察</div>
-        <div id="dur" style="font-size:22px;">0′00″</div>
-        <div style="margin-top:16px;">
-          <span class="chip" id="level" style="background:var(--l0)">L0 正常</span>
+        <div class="label">走廊人数</div>
+        <div><span class="people-num" id="peopleCount">0</span><span class="unit">人</span></div>
+        <div class="hint" id="peopleHint">走廊无人，系统正常巡查</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <span class="label">当前目标</span>
+          <span class="room-tag" id="targetRoom">—</span>
         </div>
+        <div class="label" style="margin-top:10px;">折返次数</div>
+        <div><span class="big" id="rev">0</span><span class="unit">次</span></div>
+        <div class="kv"><span class="label">已观察</span><span class="v" id="dur">0′00″</span></div>
+        <div class="kv"><span class="label">当前区域</span><span class="v" id="zone">—</span></div>
+        <div class="kv"><span class="label">出口停留</span><span class="v" id="exitDwell">0 s</span></div>
+        <div style="margin-top:12px;">
+          <span class="chip" id="level" style="background:var(--l0)">L0 正常</span>
+          <span class="flag" id="flags"></span>
+        </div>
+        <div id="targetList" class="target-list"></div>
       </div>
       <div class="card">
         <div class="label">系统状态</div>
-        <div id="patrol" style="font-size:18px;margin-top:6px;">巡查中</div>
+        <div id="patrol" class="patrol">巡查中</div>
       </div>
     </aside>
   </main>
 
-  <footer id="events">
-    <div class="row"><span class="lv">—</span><span>暂无事件</span></div>
+  <!-- ================= 回放页 ================= -->
+  <main id="view-replay" class="view replay hidden">
+    <div class="replay-toolbar">
+      <label>夜晚 <select id="replayNight"></select></label>
+      <button id="replayPlay" class="primary-btn">▶ 播放</button>
+      <label>速度
+        <select id="replaySpeed">
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="8" selected>8×</option>
+          <option value="16">16×</option>
+          <option value="32">32×</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="replayLoop" checked> 循环</label>
+      <span class="spacer"></span>
+      <span id="replayClock" class="replay-clock">--:--:--</span>
+      <button id="replayRefresh" class="ghost-btn">刷新</button>
+    </div>
+    <div class="replay-body">
+      <div class="replay-canvas-wrap">
+        <canvas id="replayCanvas"></canvas>
+        <div id="replayEmpty" class="canvas-empty hidden"></div>
+      </div>
+      <div class="replay-side">
+        <div class="label">事件打点（点击跳转）</div>
+        <div id="replayEvents" class="replay-events"></div>
+      </div>
+    </div>
+    <div class="replay-timeline">
+      <div id="replayTicks" class="ticks"></div>
+      <input type="range" id="replaySlider" min="0" max="1000" value="0" step="1">
+      <div class="time-row"><span id="replayT0">00:00</span><span id="replayCur">00:00</span><span id="replayT1">00:00</span></div>
+    </div>
+  </main>
+
+  <!-- ================= 档案页 ================= -->
+  <main id="view-rooms" class="view rooms hidden">
+    <div class="rooms-head">
+      <div>
+        <div class="label">房间档案</div>
+        <h2>房间行为档案</h2>
+      </div>
+      <div class="rooms-summary" id="roomsSummary"></div>
+      <button id="roomsRefresh" class="ghost-btn">刷新</button>
+    </div>
+    <div id="pendingBox" class="pending-box hidden"></div>
+    <div id="roomGrid" class="room-grid"></div>
+  </main>
+
+  <!-- ================= 实时事件 ================= -->
+  <footer id="events" class="events">
+    <div class="empty">暂无事件</div>
   </footer>
 
+  <!-- ================= L3 全屏告警 ================= -->
+  <div id="l3Overlay" class="l3-overlay hidden">
+    <div class="l3-banner">⚠ L3 紧急<span id="l3Msg"></span></div>
+  </div>
+
 <script>
-const cvs = document.getElementById('map');
-const ctx = cvs.getContext('2d');
-const LEVEL_COLOR = ['#2e8b57', '#e8b22e', '#e8722a', '#d03a34'];
-const LEVEL_TEXT = ['L0 正常', 'L1 关注', 'L2 警告', 'L3 紧急'];
-let state = { tracks: [], states: [], events: [], online: false };
-let trail = {};   // track_id -> [[x,y], ...]
+(function () {
+  'use strict';
 
-function resize() {
-  cvs.width = cvs.clientWidth * devicePixelRatio;
-  cvs.height = cvs.clientHeight * devicePixelRatio;
-}
-window.addEventListener('resize', resize);
+  // ============================================================
+  // 基础工具
+  // ============================================================
+  const $ = id => document.getElementById(id);
+  const LEVEL_COLOR = ['#2e8b57', '#e8b22e', '#e8722a', '#d03a34'];
+  const LEVEL_TEXT = ['L0 正常', 'L1 关注', 'L2 警告', 'L3 紧急'];
+  const TRACK_PALETTE = ['#4da3ff', '#b47cff', '#2ec4b6', '#ff9f43', '#f368e0', '#1dd1a1'];
+  const ZONE_TEXT = { corridor: '走廊', exit_fire: '出口区', rest_area: '休息区' };
 
-// 世界坐标 -> 画布坐标（24m x 8m 的走廊）
-function toScreen(x, y) {
-  const W = cvs.width, H = cvs.height;
-  const m = 40 * devicePixelRatio;
-  return [m + (x / 26) * (W - 2 * m), H * 0.5 - (y - 0.5) * (H * 0.35)];
-}
+  // 地图静态配置（与 nightwatch_bringup/config/zones.yaml 对齐）
+  const ZONES = {
+    corridor: [[0, 0], [24, 0], [24, 1], [0, 1]],
+    exit: [[22.2, 0], [24, 0], [24, 1], [22.2, 1]],
+    rest: [[15, 0], [16.4, 0], [16.4, 1], [15, 1]],
+    rooms: [
+      { id: '301', door: [1.2, 0.5] },
+      { id: '302', door: [4.2, 0.5] },
+      { id: '303', door: [7.2, 0.5] },
+      { id: '304', door: [10.2, 0.5] },
+    ],
+    doorLineX: 22.9,
+  };
 
-function draw() {
-  const W = cvs.width, H = cvs.height;
-  ctx.clearRect(0, 0, W, H);
+  const MOCK = new URLSearchParams(location.search).has('mock');
 
-  // 走廊
-  const [x0, y0] = toScreen(0, 1.0);
-  const [x1, y1] = toScreen(24, 0.0);
-  ctx.fillStyle = '#151b23';
-  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-  ctx.strokeStyle = '#2c3542';
-  ctx.lineWidth = 2 * devicePixelRatio;
-  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function clockStr(d) {
+    d = d || new Date();
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.round(Number(sec) || 0));
+    return Math.floor(sec / 60) + '′' + pad2(sec % 60) + '″';
+  }
+  function fmtNum(n) {
+    n = Number(n);
+    return Number.isInteger(n) ? String(n) : n.toFixed(1);
+  }
+  function escHtml(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+  function hexA(hex, a) {
+    const h = hex.replace('#', '');
+    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  }
+  function delay(ms) { return new Promise(res => setTimeout(res, ms)); }
+  function isEpoch(t) { return Number(t) > 1e9; }
+  function fmtReplayTime(t) {
+    t = Number(t) || 0;
+    if (isEpoch(t)) {
+      const d = new Date(t * 1000);
+      return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+    }
+    const sign = t < 0 ? '-' : '';
+    const a = Math.abs(t);
+    return sign + Math.floor(a / 60) + ':' + pad2(Math.floor(a % 60));
+  }
+  function dateStr(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
 
-  // 出口区
-  const [ex0, ey0] = toScreen(22.2, 1.0);
-  const [ex1, ey1] = toScreen(24, 0.0);
-  ctx.fillStyle = 'rgba(208,58,52,.18)';
-  ctx.fillRect(ex0, ey0, ex1 - ex0, ey1 - ey0);
+  // ============================================================
+  // 实时数据（WebSocket）
+  // ============================================================
+  const wsState = { t: '', tracks: [], states: [], events: [], patrol: {}, online: false };
+  const trails = new Map();     // track_id -> [[x,y], ...]
+  const lastSeen = new Map();   // track_id -> performance.now()
+  const ackedEvents = new Set();
+  let selectedTrack = null;
+  let seenEventIds = null;      // 用于判断“新事件”触发提示音
+  let soundOn = true;
+  let audioCtx = null;
 
-  // 轨迹
-  const levelOf = {};
-  (state.states || []).forEach(s => levelOf[s.track_id] = s.level);
+  function applyPayload(p) {
+    wsState.t = p.t || wsState.t || clockStr();
+    wsState.tracks = Array.isArray(p.tracks) ? p.tracks : [];
+    wsState.states = Array.isArray(p.states) ? p.states : [];
+    wsState.events = Array.isArray(p.events) ? p.events : [];
+    wsState.patrol = p.patrol && typeof p.patrol === 'object' ? p.patrol : {};
+    wsState.online = MOCK ? true : !!p.online;
 
-  (state.tracks || []).forEach(t => {
-    const lv = levelOf[t.id] || 0;
-    trail[t.id] = trail[t.id] || [];
-    trail[t.id].push([t.x, t.y]);
-    if (trail[t.id].length > 600) trail[t.id].shift();
+    updateTrails();
+    checkNewEvents();
+    updateOnlineUI();
+    updateAlarmUI();
+    if (route === 'monitor') renderMonitor();
+  }
 
-    ctx.strokeStyle = LEVEL_COLOR[lv];
-    ctx.lineWidth = 3 * devicePixelRatio;
-    ctx.beginPath();
-    trail[t.id].forEach(([x, y], i) => {
-      const [px, py] = toScreen(x, y);
-      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-    });
-    ctx.stroke();
+  function updateOnlineUI() {
+    $('onlineText').textContent = MOCK ? '模拟在线' : (wsState.online ? '在线' : '离线');
+    $('onlineDot').style.background = (MOCK || wsState.online) ? 'var(--l0)' : '#555';
+  }
 
-    const [px, py] = toScreen(t.x, t.y);
-    ctx.fillStyle = LEVEL_COLOR[lv];
-    ctx.beginPath();
-    ctx.arc(px, py, 8 * devicePixelRatio, 0, Math.PI * 2);
-    ctx.fill();
+  function updateTrails() {
+    const now = performance.now();
+    for (const t of wsState.tracks) {
+      if (t.x === undefined || t.y === undefined) continue;
+      lastSeen.set(t.id, now);
+      let tr = trails.get(t.id);
+      if (!tr) { tr = []; trails.set(t.id, tr); }
+      const last = tr[tr.length - 1];
+      if (!last || Math.hypot(last[0] - t.x, last[1] - t.y) > 0.02) {
+        tr.push([t.x, t.y]);
+        if (tr.length > 1200) tr.shift();
+      }
+    }
+    for (const id of Array.from(trails.keys())) {
+      if (now - (lastSeen.get(id) || 0) > 5000) { trails.delete(id); lastSeen.delete(id); }
+    }
+  }
+
+  function checkNewEvents() {
+    const ids = wsState.events.map(e => e.event_id);
+    if (seenEventIds === null) { seenEventIds = new Set(ids); return; }
+    for (const e of wsState.events) {
+      if (!e.event_id || seenEventIds.has(e.event_id)) continue;
+      seenEventIds.add(e.event_id);
+      if ((Number(e.level) || 0) >= 2) beep(Number(e.level) || 0);
+    }
+    if (seenEventIds.size > 500) seenEventIds = new Set(ids);
+  }
+
+  function beep(level) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t0 = audioCtx.currentTime;
+      const count = level >= 3 ? 4 : 2;
+      for (let i = 0; i < count; i++) {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'square';
+        o.frequency.value = level >= 3 ? 880 : 660;
+        const ts = t0 + i * 0.22;
+        g.gain.setValueAtTime(0.0001, ts);
+        g.gain.exponentialRampToValueAtTime(0.10, ts + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ts + 0.18);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(ts);
+        o.stop(ts + 0.2);
+      }
+    } catch (e) { /* 浏览器未授权音频时忽略 */ }
+  }
+
+  $('soundBtn').addEventListener('click', () => {
+    soundOn = !soundOn;
+    $('soundBtn').classList.toggle('off', !soundOn);
+    $('soundBtn').textContent = soundOn ? '🔊 提示音' : '🔇 静音';
+    if (soundOn) beep(2);
   });
-  requestAnimationFrame(draw);
-}
 
-function render() {
-  document.getElementById('clock').textContent = new Date().toLocaleTimeString('zh-CN', {hour12: false});
-  document.getElementById('onlineText').textContent = state.online ? '在线' : '离线';
-  document.getElementById('online').style.background = state.online ? 'var(--l0)' : '#555';
-
-  const s = (state.states || [])[0];
-  if (s) {
-    document.getElementById('rev').textContent = s.reversals;
-    document.getElementById('room').textContent = s.room ? (s.room + ' 房') : '未归属';
-    const d = Math.round(s.duration);
-    document.getElementById('dur').textContent = Math.floor(d / 60) + '′' + String(d % 60).padStart(2, '0') + '″';
-    const chip = document.getElementById('level');
-    chip.textContent = LEVEL_TEXT[s.level];
-    chip.style.background = LEVEL_COLOR[s.level];
+  // ============================================================
+  // 告警条 / 全屏红 / 顶栏等级
+  // ============================================================
+  function sortedStates() {
+    return [...(wsState.states || [])].sort((a, b) =>
+      ((Number(b.level) || 0) - (Number(a.level) || 0)) ||
+      ((Number(b.reversals) || 0) - (Number(a.reversals) || 0)) ||
+      ((Number(b.duration) || 0) - (Number(a.duration) || 0)));
   }
 
-  const box = document.getElementById('events');
-  if (state.events && state.events.length) {
-    box.innerHTML = state.events.map(e => `
-      <div class="row ${e.level >= 2 ? 'hot' : ''}">
-        <span class="lv" style="color:${LEVEL_COLOR[e.level]}">L${e.level}</span>
-        <span>${e.t}</span><span>${e.room || '未归属'}</span>
-        <span>折返 ${e.reversals} 次</span>
-        <span style="color:#8b97a8">${e.message}</span>
-      </div>`).join('');
+  function updateAlarmUI() {
+    const sorted = sortedStates();
+    const top = sorted[0] || null;
+    const lv = top ? Math.max(0, Math.min(3, Number(top.level) || 0)) : 0;
+
+    const g = $('globalLevel');
+    g.textContent = LEVEL_TEXT[lv];
+    g.style.background = LEVEL_COLOR[lv];
+
+    const bar = $('l2Bar');
+    const ov = $('l3Overlay');
+    if (lv >= 3) {
+      bar.classList.add('hidden');
+      ov.classList.remove('hidden');
+      const ev3 = (wsState.events || []).find(e => (Number(e.level) || 0) >= 3);
+      const msg = ev3 && ev3.message
+        ? ev3.message
+        : ((top.room ? top.room + ' 房 · ' : '') +
+           (top.zone === 'exit_fire' ? '位于出口区 · ' : '') +
+           '折返 ' + (top.reversals || 0) + ' 次');
+      $('l3Msg').textContent = ' · ' + msg;
+    } else if (lv === 2) {
+      ov.classList.add('hidden');
+      bar.classList.remove('hidden');
+      bar.textContent = 'L2 警告 · ' + (top.room ? top.room + ' 房 · ' : '未归属 · ') +
+        '折返 ' + (top.reversals || 0) + ' 次' +
+        (top.zone === 'exit_fire' ? ' · 位于出口区' : '') +
+        (top.exit_dwell ? ' · 出口停留 ' + Math.round(top.exit_dwell) + ' 秒' : '');
+    } else {
+      ov.classList.add('hidden');
+      bar.classList.add('hidden');
+    }
   }
-}
 
-function connect() {
-  const ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onmessage = ev => { state = JSON.parse(ev.data); };
-  ws.onclose = () => setTimeout(connect, 3000);
-  ws.onerror = () => ws.close();
-}
+  // ============================================================
+  // Canvas 绘制（监控页 / 回放页共用）
+  // ============================================================
+  function fitCanvas(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return null;
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: w, h: h };
+  }
 
-resize();
-draw();
-setInterval(render, 200);
-connect();
+  function makeMap(W, H) {
+    const margin = Math.max(30, Math.min(64, W * 0.05));
+    const scaleX = (W - 2 * margin) / 24;
+    const bandH = Math.max(90, Math.min(H * 0.34, 170));
+    const cy = H * 0.50;
+    return {
+      sx: x => margin + x * scaleX,
+      sy: y => cy + (0.5 - y) * bandH,
+      scaleX: scaleX, bandH: bandH, W: W, H: H,
+    };
+  }
+
+  function drawBaseMap(ctx, m, opts) {
+    opts = opts || {};
+    const exitHot = !!opts.exitHot;
+    const crossed = !!opts.crossed;
+    const ts = opts.ts || 0;
+
+    const cx0 = m.sx(0), cx1 = m.sx(24), cyTop = m.sy(1), cyBot = m.sy(0);
+
+    // 走廊底
+    ctx.fillStyle = '#151b23';
+    ctx.fillRect(cx0, cyTop, cx1 - cx0, cyBot - cyTop);
+    ctx.strokeStyle = '#2c3542';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx0, cyTop, cx1 - cx0, cyBot - cyTop);
+
+    // 休息区
+    const rx0 = m.sx(ZONES.rest[0][0]), rx1 = m.sx(ZONES.rest[1][0]);
+    ctx.fillStyle = 'rgba(77,163,255,.10)';
+    ctx.fillRect(rx0, cyTop, rx1 - rx0, cyBot - cyTop);
+    ctx.strokeStyle = 'rgba(77,163,255,.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rx0 + 0.5, cyTop + 0.5, rx1 - rx0 - 1, cyBot - cyTop - 1);
+    ctx.fillStyle = 'rgba(160,205,255,.75)';
+    ctx.font = '12px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('休息区', (rx0 + rx1) / 2, cyTop + 17);
+
+    // 出口区
+    const ex0 = m.sx(ZONES.exit[0][0]), ex1 = m.sx(ZONES.exit[1][0]);
+    const pulse = 0.5 + 0.5 * Math.sin(ts / 220);
+    if (exitHot) {
+      ctx.fillStyle = 'rgba(208,58,52,' + (0.45 + 0.25 * pulse).toFixed(3) + ')';
+      ctx.strokeStyle = '#ff7d76';
+    } else {
+      ctx.fillStyle = 'rgba(208,58,52,.12)';
+      ctx.strokeStyle = 'rgba(208,58,52,.45)';
+    }
+    ctx.fillRect(ex0, cyTop, ex1 - ex0, cyBot - cyTop);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ex0, cyTop, ex1 - ex0, cyBot - cyTop);
+    ctx.fillStyle = exitHot ? '#ffffff' : 'rgba(255,170,165,.85)';
+    ctx.font = '600 12px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(exitHot ? '出口区 · 有人' : '出口区', (ex0 + ex1) / 2, cyTop - 8);
+
+    // 消防门线
+    const dx = m.sx(ZONES.doorLineX);
+    ctx.save();
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = (crossed || exitHot) ? '#ff5a52' : 'rgba(200,210,225,.55)';
+    ctx.lineWidth = crossed ? 3 : 2;
+    ctx.beginPath();
+    ctx.moveTo(dx, cyTop);
+    ctx.lineTo(dx, cyBot);
+    ctx.stroke();
+    ctx.restore();
+
+    // 房间门口标记（走廊下沿）
+    ctx.font = '12px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    for (const r of ZONES.rooms) {
+      const px = m.sx(r.door[0]);
+      ctx.strokeStyle = 'rgba(200,210,225,.5)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px, cyBot);
+      ctx.lineTo(px, cyBot + 12);
+      ctx.stroke();
+      ctx.fillStyle = '#8b97a8';
+      ctx.fillText(r.id + ' 房', px, cyBot + 28);
+    }
+  }
+
+  function drawTrail(ctx, m, pts, color, width) {
+    if (!pts || pts.length < 2) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const px = m.sx(pts[i][0]), py = m.sy(pts[i][1]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  function drawTarget(ctx, m, pos, color, label) {
+    const px = m.sx(pos.x), py = m.sy(pos.y);
+    ctx.beginPath();
+    ctx.arc(px, py, 14, 0, Math.PI * 2);
+    ctx.fillStyle = hexA(color, 0.22);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px, py, 8, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    if (label) {
+      ctx.font = '600 13px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#e8edf4';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, px, py - 20);
+    }
+  }
+
+  // ============================================================
+  // 监控页渲染
+  // ============================================================
+  function renderMonitor() {
+    const tracks = wsState.tracks || [];
+    const states = wsState.states || [];
+
+    updateOnlineUI();
+
+    $('peopleCount').textContent = tracks.length;
+    const anyL3 = states.some(s => (Number(s.level) || 0) >= 3);
+    $('peopleHint').textContent = tracks.length === 0
+      ? '走廊无人，系统正常巡查'
+      : (anyL3 ? 'L3 紧急 · 小车就地驻守' : '发现目标，小车停驻观察');
+
+    const sorted = sortedStates();
+    let top = null;
+    if (selectedTrack !== null) top = sorted.find(s => s.track_id === selectedTrack) || null;
+    if (!top) top = sorted[0] || null;
+    let track = top ? tracks.find(t => t.id === top.track_id) : null;
+    if (!top && tracks.length) track = tracks[0];
+
+    const room = top ? (top.room || (track && track.room) || '') : (track ? (track.room || '') : '');
+    const rev = top ? (Number(top.reversals) || 0) : 0;
+    const dur = top ? (Number(top.duration) || 0) : 0;
+    const zone = top ? (top.zone || '') : '';
+    const exitDwell = top ? (Number(top.exit_dwell) || 0) : 0;
+    const lv = top ? Math.max(0, Math.min(3, Number(top.level) || 0)) : 0;
+    const flags = top ? (Number(top.flags) || 0) : 0;
+
+    $('targetRoom').textContent = room ? (room + ' 房') : (top || track ? '未归属' : '—');
+    $('rev').textContent = rev;
+    $('dur').textContent = fmtDur(dur);
+    $('zone').textContent = ZONE_TEXT[zone] || zone || '—';
+    $('exitDwell').textContent = Math.round(exitDwell) + ' s';
+
+    const chip = $('level');
+    chip.textContent = LEVEL_TEXT[lv];
+    chip.style.background = LEVEL_COLOR[lv];
+
+    const flagText = [];
+    if (flags & 1) flagText.push('未归属');
+    if (flags & 2) flagText.push('基线缺失');
+    $('flags').textContent = flagText.join(' · ');
+
+    // 多目标列表
+    const list = $('targetList');
+    if (sorted.length > 1) {
+      list.innerHTML = sorted.map(s => {
+        const l = Math.max(0, Math.min(3, Number(s.level) || 0));
+        const sel = top && s.track_id === top.track_id ? ' sel' : '';
+        return '<div class="target-item' + sel + '" data-tid="' + escHtml(s.track_id) + '">' +
+          '<span>T' + escHtml(s.track_id) + ' · ' + (s.room ? escHtml(s.room) + ' 房' : '未归属') + '</span>' +
+          '<span>折返 ' + (Number(s.reversals) || 0) + ' 次 · <b style="color:' + LEVEL_COLOR[l] + '">' + LEVEL_TEXT[l] + '</b></span>' +
+          '</div>';
+      }).join('');
+    } else {
+      list.innerHTML = '';
+    }
+
+    // 系统状态
+    let patrolText;
+    if (wsState.patrol && typeof wsState.patrol.state === 'string' && wsState.patrol.state) {
+      patrolText = wsState.patrol.state;
+    } else if (anyL3) {
+      patrolText = 'L3 驻守';
+    } else if (tracks.length > 0 || states.length > 0) {
+      patrolText = '驻留观察';
+    } else {
+      patrolText = '巡查中';
+    }
+    const pEl = $('patrol');
+    pEl.textContent = patrolText;
+    pEl.className = 'patrol' + (anyL3 ? ' hold' : (tracks.length > 0 || states.length > 0 ? ' observe' : ''));
+
+    renderLiveEvents();
+  }
+
+  function renderLiveEvents() {
+    const box = $('events');
+    const events = wsState.events || [];
+    if (!events.length) {
+      box.innerHTML = '<div class="empty">暂无事件</div>';
+      return;
+    }
+    box.innerHTML = events.map(e => {
+      const lv = Math.max(0, Math.min(3, Number(e.level) || 0));
+      const col = LEVEL_COLOR[lv];
+      const acked = ackedEvents.has(e.event_id);
+      let act = '';
+      if (lv >= 2 && e.event_id) {
+        act = acked
+          ? '<span class="acked">已确认</span>'
+          : '<button class="ack-btn" data-ack="' + escHtml(e.event_id) + '">确认</button>';
+      }
+      return '<div class="row' + (lv >= 2 ? ' hot' : '') + '">' +
+        '<span class="lv" style="color:' + col + '">L' + lv + '</span>' +
+        '<span class="ev-time">' + escHtml(e.t || '') + '</span>' +
+        '<span class="ev-room">' + (e.room ? escHtml(e.room) + ' 房' : '未归属') + '</span>' +
+        '<span>折返 ' + (Number(e.reversals) || 0) + ' 次</span>' +
+        '<span class="ev-msg">' + escHtml(e.message || '') + '</span>' +
+        '<span class="ev-actions">' + act + '</span>' +
+        '</div>';
+    }).join('');
+  }
+
+  $('events').addEventListener('click', async ev => {
+    const btn = ev.target.closest('[data-ack]');
+    if (!btn) return;
+    const id = btn.getAttribute('data-ack');
+    btn.disabled = true;
+    try {
+      await ackEvent(id);
+      ackedEvents.add(id);
+      btn.outerHTML = '<span class="acked">已确认</span>';
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '重试';
+    }
+  });
+
+  $('targetList').addEventListener('click', ev => {
+    const item = ev.target.closest('[data-tid]');
+    if (!item) return;
+    const id = Number(item.getAttribute('data-tid'));
+    selectedTrack = (selectedTrack === id) ? null : id;
+    renderMonitor();
+  });
+
+  async function ackEvent(id) {
+    if (MOCK) { await delay(60); return { ok: true }; }
+    const r = await fetch('/api/events/' + encodeURIComponent(id) + '/ack', { method: 'POST' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json().catch(() => ({ ok: true }));
+  }
+
+  function drawMonitor(ts) {
+    const fit = fitCanvas($('mapCanvas'));
+    if (!fit) return;
+    const ctx = fit.ctx, w = fit.w, h = fit.h;
+    const m = makeMap(w, h);
+    ctx.clearRect(0, 0, w, h);
+
+    const tracks = wsState.tracks || [];
+    const states = wsState.states || [];
+    const levelOf = {};
+    states.forEach(s => { levelOf[s.track_id] = Math.max(0, Math.min(3, Number(s.level) || 0)); });
+
+    const exitHot = states.some(s => s.zone === 'exit_fire') || tracks.some(t => Number(t.x) >= 22.2);
+    const crossed = tracks.some(t => Number(t.x) >= ZONES.doorLineX);
+
+    drawBaseMap(ctx, m, { exitHot: exitHot, crossed: crossed, ts: ts });
+
+    for (const t of tracks) {
+      const lv = levelOf[t.id] || 0;
+      const color = LEVEL_COLOR[lv];
+      const tr = trails.get(t.id) || [[t.x, t.y]];
+      drawTrail(ctx, m, tr, color, 3);
+      const label = 'T' + t.id + (t.room ? ' · ' + t.room + '房' : '');
+      drawTarget(ctx, m, t, color, label);
+    }
+
+    if (!tracks.length) {
+      ctx.font = '600 16px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#5f6b7c';
+      ctx.textAlign = 'center';
+      ctx.fillText('走廊内暂无目标', m.sx(12), m.sy(0.5) + 5);
+    }
+  }
+
+  // ============================================================
+  // 回放页
+  // ============================================================
+  const replay = {
+    nights: [], nightsLoaded: false, night: null,
+    tracks: [], events: [], evDom: [],
+    tMin: 0, tMax: 1, span: 1, cur: 0,
+    playing: false, speed: 8, loop: true,
+  };
+
+  function setPlayBtn() {
+    $('replayPlay').textContent = replay.playing ? '⏸ 暂停' : '▶ 播放';
+  }
+
+  function showReplayEmpty(msg) {
+    const el = $('replayEmpty');
+    if (msg) { el.textContent = msg; el.classList.remove('hidden'); }
+    else { el.classList.add('hidden'); }
+  }
+
+  async function loadNights(force) {
+    if (replay.nightsLoaded && !force) return;
+    try {
+      const data = await apiGet('/api/nights');
+      let list = Array.isArray(data) ? data : [];
+      list = list.map(n => (typeof n === 'string' ? { night: n } : n)).filter(n => n && n.night);
+      list.sort((a, b) => String(b.night).localeCompare(String(a.night)));
+      replay.nights = list;
+      replay.nightsLoaded = true;
+      const sel = $('replayNight');
+      sel.innerHTML = list.map(n => '<option value="' + escHtml(n.night) + '">' + escHtml(n.night) + '</option>').join('');
+      if (!list.length) {
+        replay.nightsLoaded = true;
+        replay.tracks = []; replay.events = [];
+        renderReplayEvents(); renderReplayTicks(); renderReplayUI();
+        showReplayEmpty('暂无历史夜晚数据（等待后端落库）');
+        return;
+      }
+      const pick = (replay.night && list.some(n => n.night === replay.night)) ? replay.night : list[0].night;
+      sel.value = pick;
+      await loadNight(pick);
+    } catch (err) {
+      showReplayEmpty('无法获取夜晚列表：' + (err && err.message ? err.message : err));
+    }
+  }
+
+  function normalizeReplayTracks(rows) {
+    const map = new Map();
+    for (const r of (Array.isArray(rows) ? rows : [])) {
+      if (!r) continue;
+      const id = (r.track_id !== undefined) ? r.track_id : (r.id !== undefined ? r.id : 0);
+      const t = Number(r.t !== undefined ? r.t : r.time);
+      const x = Number(r.x), y = Number(r.y);
+      if (!isFinite(t) || !isFinite(x) || !isFinite(y)) continue;
+      let tr = map.get(id);
+      if (!tr) { tr = { id: id, room: r.room || '', pts: [] }; map.set(id, tr); }
+      if (!tr.room && r.room) tr.room = r.room;
+      tr.pts.push({ t: t, x: x, y: y });
+    }
+    const out = Array.from(map.values());
+    for (const tr of out) tr.pts.sort((a, b) => a.t - b.t);
+    out.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    return out;
+  }
+
+  async function loadNight(night) {
+    replay.night = night;
+    replay.playing = false;
+    setPlayBtn();
+    showReplayEmpty('加载中…');
+    try {
+      const results = await Promise.all([
+        apiGet('/api/night/' + encodeURIComponent(night) + '/tracks'),
+        apiGet('/api/night/' + encodeURIComponent(night) + '/events').catch(() => []),
+      ]);
+      if (replay.night !== night) return;   // 过期响应
+      const tracksRaw = results[0], eventsRaw = results[1];
+      replay.tracks = normalizeReplayTracks(tracksRaw);
+      replay.events = (Array.isArray(eventsRaw) ? eventsRaw : []).slice()
+        .sort((a, b) => (Number(a.t) || 0) - (Number(b.t) || 0));
+
+      let tMin = Infinity, tMax = -Infinity;
+      for (const tr of replay.tracks) {
+        for (const p of tr.pts) { if (p.t < tMin) tMin = p.t; if (p.t > tMax) tMax = p.t; }
+      }
+      for (const e of replay.events) {
+        const t = Number(e.t);
+        if (isFinite(t)) { if (t < tMin) tMin = t; if (t > tMax) tMax = t; }
+      }
+      if (!isFinite(tMin) || !isFinite(tMax)) { replay.tMin = 0; replay.tMax = 1; }
+      else { replay.tMin = tMin; replay.tMax = (tMax <= tMin) ? (tMin + 1) : tMax; }
+      replay.span = replay.tMax - replay.tMin;
+      replay.cur = 0;
+
+      if (!replay.tracks.length && !replay.events.length) showReplayEmpty('该夜暂无轨迹数据');
+      else showReplayEmpty(null);
+
+      renderReplayEvents();
+      renderReplayTicks();
+      renderReplayUI();
+    } catch (err) {
+      showReplayEmpty('加载失败：' + (err && err.message ? err.message : err));
+    }
+  }
+
+  function eventOffset(e) {
+    const t = Number(e.t);
+    if (!isFinite(t)) return 0;
+    return Math.max(0, Math.min(replay.span, t - replay.tMin));
+  }
+
+  function renderReplayEvents() {
+    const box = $('replayEvents');
+    replay.evDom = [];
+    if (!replay.events.length) {
+      box.innerHTML = '<div class="empty" style="padding:8px 0">该夜无事件记录</div>';
+      return;
+    }
+    box.innerHTML = replay.events.map((e, i) => {
+      const lv = Math.max(0, Math.min(3, Number(e.level) || 0));
+      const col = LEVEL_COLOR[lv];
+      return '<div class="rev-item" data-ev="' + i + '">' +
+        '<span class="lv" style="color:' + col + '">' + LEVEL_TEXT[lv] + '</span>' +
+        '<span class="rev-t">' + escHtml(fmtReplayTime(e.t)) + '</span>' +
+        '<span>' + (e.room ? escHtml(e.room) + ' 房' : '未归属') + '</span>' +
+        '<span class="rev-msg">' + escHtml(e.message || '') + '</span>' +
+        '</div>';
+    }).join('');
+    const nodes = box.querySelectorAll('.rev-item');
+    for (let i = 0; i < nodes.length; i++) replay.evDom.push(nodes[i]);
+    syncReplayEventsActive();
+  }
+
+  function renderReplayTicks() {
+    const box = $('replayTicks');
+    box.innerHTML = replay.events.map((e, i) => {
+      const lv = Math.max(0, Math.min(3, Number(e.level) || 0));
+      const pct = replay.span > 0 ? Math.max(0, Math.min(100, eventOffset(e) / replay.span * 100)) : 0;
+      const title = fmtReplayTime(e.t) + ' ' + LEVEL_TEXT[lv] + ' ' + (e.message || '');
+      return '<span class="tick" data-ev="' + i + '" title="' + escHtml(title) + '" ' +
+        'style="left:' + pct.toFixed(2) + '%;background:' + LEVEL_COLOR[lv] + '"></span>';
+    }).join('');
+  }
+
+  function syncReplayEventsActive() {
+    const curT = replay.tMin + replay.cur;
+    for (let i = 0; i < replay.events.length; i++) {
+      const el = replay.evDom[i];
+      if (!el) continue;
+      el.classList.toggle('past', (Number(replay.events[i].t) || 0) <= curT);
+    }
+  }
+
+  function renderReplayUI() {
+    const curT = replay.tMin + replay.cur;
+    $('replaySlider').value = replay.span > 0 ? Math.round(replay.cur / replay.span * 1000) : 0;
+    $('replayT0').textContent = fmtReplayTime(replay.tMin);
+    $('replayCur').textContent = fmtReplayTime(curT);
+    $('replayClock').textContent = fmtReplayTime(curT);
+    $('replayT1').textContent = fmtReplayTime(replay.tMax);
+    syncReplayEventsActive();
+  }
+
+  function seekToEvent(idx) {
+    const e = replay.events[idx];
+    if (!e) return;
+    replay.playing = false;
+    setPlayBtn();
+    replay.cur = eventOffset(e);
+    renderReplayUI();
+  }
+
+  $('replayEvents').addEventListener('click', ev => {
+    const item = ev.target.closest('[data-ev]');
+    if (item) seekToEvent(Number(item.getAttribute('data-ev')));
+  });
+  $('replayTicks').addEventListener('click', ev => {
+    const tick = ev.target.closest('[data-ev]');
+    if (tick) seekToEvent(Number(tick.getAttribute('data-ev')));
+  });
+  $('replaySlider').addEventListener('input', () => {
+    replay.playing = false;
+    setPlayBtn();
+    replay.cur = (Number($('replaySlider').value) / 1000) * replay.span;
+    renderReplayUI();
+  });
+  $('replayPlay').addEventListener('click', () => {
+    if (!replay.tracks.length || replay.span <= 0) return;
+    if (!replay.playing && replay.cur >= replay.span) replay.cur = 0;
+    replay.playing = !replay.playing;
+    setPlayBtn();
+  });
+  $('replaySpeed').addEventListener('change', () => {
+    replay.speed = Number($('replaySpeed').value) || 1;
+  });
+  $('replayLoop').addEventListener('change', () => {
+    replay.loop = $('replayLoop').checked;
+  });
+  $('replayNight').addEventListener('change', () => {
+    loadNight($('replayNight').value);
+  });
+  $('replayRefresh').addEventListener('click', () => loadNights(true));
+
+  function sampleTrack(tr, curT) {
+    const pts = tr.pts;
+    if (!pts.length || curT < pts[0].t) return null;
+    let lo = 0, hi = pts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (pts[mid].t <= curT) lo = mid; else hi = mid - 1;
+    }
+    const a = pts[lo], b = pts[lo + 1];
+    let x = a.x, y = a.y;
+    if (b && b.t > a.t) {
+      const k = (curT - a.t) / (b.t - a.t);
+      x = a.x + (b.x - a.x) * k;
+      y = a.y + (b.y - a.y) * k;
+    }
+    const trail = [];
+    for (let i = 0; i <= lo; i++) trail.push([pts[i].x, pts[i].y]);
+    if (b && curT > a.t) trail.push([x, y]);
+    return { x: x, y: y, trail: trail };
+  }
+
+  function drawReplay(ts) {
+    const fit = fitCanvas($('replayCanvas'));
+    if (!fit) return;
+    const ctx = fit.ctx, w = fit.w, h = fit.h;
+    ctx.clearRect(0, 0, w, h);
+    const m = makeMap(w, h);
+    const curT = replay.tMin + replay.cur;
+
+    const samples = [];
+    let exitHot = false, crossed = false;
+    replay.tracks.forEach((tr, i) => {
+      const s = sampleTrack(tr, curT);
+      if (!s) return;
+      samples.push({ tr: tr, s: s, i: i });
+      if (s.x >= 22.2) exitHot = true;
+      if (s.x >= ZONES.doorLineX) crossed = true;
+    });
+
+    drawBaseMap(ctx, m, { exitHot: exitHot, crossed: crossed, ts: ts });
+
+    for (const it of samples) {
+      const color = TRACK_PALETTE[it.i % TRACK_PALETTE.length];
+      drawTrail(ctx, m, it.s.trail, hexA(color, 0.85), 3);
+      const label = 'T' + it.tr.id + (it.tr.room ? ' · ' + it.tr.room + '房' : '');
+      drawTarget(ctx, m, { x: it.s.x, y: it.s.y }, color, label);
+    }
+
+    if (!samples.length && replay.tracks.length) {
+      ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#5f6b7c';
+      ctx.textAlign = 'center';
+      ctx.fillText('按 ▶ 播放，或拖动下方时间轴回放整夜轨迹', m.sx(12), m.sy(0.5) + 5);
+    }
+  }
+
+  // ============================================================
+  // 档案页（房间卡片 + 待确认归属）
+  // ============================================================
+  function normalizeRooms(raw) {
+    const list = Array.isArray(raw) ? raw : ((raw && Array.isArray(raw.rooms)) ? raw.rooms : []);
+    return list.map(r => {
+      const room = String(r.room !== undefined ? r.room : (r.id !== undefined ? r.id : '—'));
+      const last = Number(
+        r.last_night_reversals !== undefined ? r.last_night_reversals :
+        r.last_night !== undefined ? r.last_night :
+        r.max_reversals !== undefined ? r.max_reversals :
+        r.reversals !== undefined ? r.reversals : 0) || 0;
+      let baseline = (r.baseline !== undefined) ? r.baseline :
+                     (r.median !== undefined) ? r.median :
+                     (r.baseline_reversals !== undefined) ? r.baseline_reversals : null;
+      baseline = (baseline === null || baseline === undefined || baseline === '') ? null : Number(baseline);
+      const nights = Number(r.nights !== undefined ? r.nights : (r.night_count !== undefined ? r.night_count : 0)) || 0;
+      const ready = (r.baseline_ready !== undefined) ? !!r.baseline_ready : (baseline !== null && nights >= 3);
+      const pending = !!(r.pending !== undefined ? r.pending : (r.unconfirmed !== undefined ? r.unconfirmed : false));
+      return { room: room, last: last, baseline: baseline, nights: nights, ready: ready, pending: pending };
+    }).sort((a, b) => a.room.localeCompare(b.room));
+  }
+
+  async function loadRooms() {
+    const box = $('roomGrid');
+    box.innerHTML = '<div class="empty">加载中…</div>';
+    try {
+      const raw = await apiGet('/api/rooms');
+      renderRooms(normalizeRooms(raw));
+    } catch (err) {
+      $('roomsSummary').textContent = '';
+      $('pendingBox').classList.add('hidden');
+      box.innerHTML = '<div class="empty">无法获取房间档案：' + escHtml(err && err.message ? err.message : err) + '</div>';
+    }
+  }
+
+  function renderRooms(rooms) {
+    const pending = rooms.filter(r => r.pending);
+    const readyCount = rooms.filter(r => r.ready).length;
+    $('roomsSummary').innerHTML = '共 <b>' + rooms.length + '</b> 间房 · 基线已建立 <b>' + readyCount +
+      '</b> 间 · 待确认归属 <b>' + pending.length + '</b> 间';
+
+    const pbox = $('pendingBox');
+    if (pending.length) {
+      pbox.classList.remove('hidden');
+      pbox.innerHTML = '<div class="pending-title">待确认归属（' + pending.length + '）</div>' +
+        '<div class="pending-list">' +
+        pending.map(r => '<span class="pending-chip">' + escHtml(r.room) + ' 房 · 存在未归属轨迹</span>').join('') +
+        '</div>';
+    } else {
+      pbox.classList.add('hidden');
+    }
+
+    if (!rooms.length) {
+      $('roomGrid').innerHTML = '<div class="empty">暂无房间档案数据（等待后端落库）</div>';
+      return;
+    }
+
+    $('roomGrid').innerHTML = rooms.map(r => {
+      const hot = r.ready && r.baseline !== null && r.last > r.baseline;
+      const badges = [];
+      badges.push(r.ready ? '<span class="badge ok">基线已建立</span>' : '<span class="badge warn">基线待建立</span>');
+      if (r.pending) badges.push('<span class="badge warn">待确认归属</span>');
+      if (hot) badges.push('<span class="badge danger">高于基线</span>');
+      const baseStr = r.baseline === null ? '—' : fmtNum(r.baseline);
+      return '<div class="room-card' + (hot ? ' hot' : '') + '">' +
+        '<div class="room-card-head">' +
+          '<span class="room-id">' + escHtml(r.room) + ' 房</span>' +
+          '<span class="room-badges">' + badges.join('') + '</span>' +
+        '</div>' +
+        '<div class="room-line">昨夜 <span class="room-num">' + r.last + '</span> 次 ' +
+          '<span class="sep">/</span> 基线 <span class="room-num base">' + escHtml(baseStr) + '</span> 次</div>' +
+        '<div class="room-sub">近 ' + r.nights + ' 夜记录' + (hot ? ' · 明显高于基线' : '') + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  $('roomsRefresh').addEventListener('click', () => loadRooms());
+
+  // ============================================================
+  // 数据源：真实 WebSocket / mock
+  // ============================================================
+  let ws = null;
+
+  function connect() {
+    if (MOCK) return;
+    try {
+      ws = new WebSocket('ws://' + location.host + '/ws');
+    } catch (e) {
+      setTimeout(connect, 3000);
+      return;
+    }
+    ws.onmessage = ev => {
+      try { applyPayload(JSON.parse(ev.data)); } catch (e) { /* 忽略坏帧 */ }
+    };
+    ws.onclose = () => {
+      wsState.online = false;
+      wsState.tracks = [];
+      wsState.states = [];
+      updateOnlineUI();
+      if (route === 'monitor') renderMonitor();
+      updateAlarmUI();
+      setTimeout(connect, 3000);
+    };
+    ws.onerror = () => { try { ws.close(); } catch (e) { /* ignore */ } };
+  }
+
+  async function apiGet(path) {
+    if (MOCK) return mockApi(path);
+    const r = await fetch(path);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+
+  // ------------------------------------------------------------
+  // Mock 数据（?mock=1）：现场演示剧本 + 历史夜 + 房间档案
+  // ------------------------------------------------------------
+  const MOCK_SPEED = 2.0, MOCK_XMIN = 4.0, MOCK_XMAX = 12.0, MOCK_EXIT_X = 23.5;
+  const mockSim = {
+    phase: 'idle', phaseAt: performance.now(), lastTick: performance.now(),
+    x: 4.2, y: 0.5, dir: -1, reversals: 0, exitDwell: 0, crossed: false, lastLevel: 0,
+    events: [], evSeq: 0, cycle: 0, firstSeen: 0, id: 1, room: '302',
+  };
+
+  // 与 nightwatch_behavior/rule_engine.py 的 level_of 保持一致
+  function mockLevel(reversals, exitDwell, crossed) {
+    if (crossed) return [3, 'cross_line'];
+    if (exitDwell >= 60) return [3, 'exit_dwell'];
+    if (exitDwell >= 20) return [2, 'exit_dwell'];
+    if (reversals >= 10) return [2, 'reversals'];
+    if (reversals >= 5) return [1, 'reversals'];
+    return [0, 'normal'];
+  }
+
+  function mockReset(now) {
+    mockSim.phase = 'wander';
+    mockSim.phaseAt = now;
+    mockSim.x = 4.2; mockSim.y = 0.5; mockSim.dir = -1;
+    mockSim.reversals = 0; mockSim.exitDwell = 0; mockSim.crossed = false; mockSim.lastLevel = 0;
+    mockSim.events = []; mockSim.evSeq = 0; mockSim.cycle++;
+    mockSim.firstSeen = Date.now() / 1000;
+    trails.clear(); lastSeen.clear();
+  }
+
+  function mockMakeEvent(level, reason, state) {
+    mockSim.evSeq++;
+    const room = state.room || '';
+    let type = 'wander';
+    let message;
+    if (reason === 'cross_line') {
+      type = 'cross_line';
+      message = 'L' + level + ' ' + (room || '未归属') + ' 房 已越过消防门线，请立即查看';
+    } else if (reason === 'exit_dwell') {
+      type = 'exit';
+      message = 'L' + level + ' ' + (room || '未归属') + ' 房 在出口区停留 ' + Math.round(state.exit_dwell) + ' 秒';
+    } else {
+      message = 'L' + level + ' ' + (room || '未归属') + ' 房 折返 ' + state.reversals + ' 次，已持续 ' + Math.round(state.duration) + ' 秒';
+    }
+    return {
+      event_id: 'mock-' + mockSim.cycle + '-' + mockSim.evSeq,
+      level: level, type: type, track_id: state.track_id, room: state.room,
+      reversals: state.reversals, duration: state.duration,
+      message: message, t: clockStr(),
+    };
+  }
+
+  function mockTick() {
+    const now = performance.now();
+    let dt = (now - mockSim.lastTick) / 1000;
+    mockSim.lastTick = now;
+    dt = Math.max(0, Math.min(0.5, dt));
+
+    if (mockSim.phase === 'idle') {
+      if (now - mockSim.phaseAt >= 4000) mockReset(now);
+    } else if (mockSim.phase === 'wander') {
+      mockSim.x += mockSim.dir * MOCK_SPEED * dt;
+      if (mockSim.x <= MOCK_XMIN && mockSim.dir < 0) { mockSim.x = MOCK_XMIN; mockSim.dir = 1; mockSim.reversals++; }
+      else if (mockSim.x >= MOCK_XMAX && mockSim.dir > 0) { mockSim.x = MOCK_XMAX; mockSim.dir = -1; mockSim.reversals++; }
+      if (mockSim.reversals >= 11) { mockSim.phase = 'toExit'; mockSim.phaseAt = now; }
+    } else if (mockSim.phase === 'toExit') {
+      mockSim.x = Math.min(MOCK_EXIT_X, mockSim.x + MOCK_SPEED * dt);
+      if (mockSim.x >= ZONES.doorLineX) mockSim.crossed = true;
+      if (mockSim.x >= MOCK_EXIT_X) { mockSim.phase = 'exit'; mockSim.phaseAt = now; }
+    } else if (mockSim.phase === 'exit') {
+      mockSim.exitDwell += dt;
+      if (now - mockSim.phaseAt >= 10000) {
+        mockSim.phase = 'idle'; mockSim.phaseAt = now; mockSim.events = [];
+        trails.clear(); lastSeen.clear();
+      }
+    }
+
+    let tracks = [], states = [];
+    if (mockSim.phase !== 'idle') {
+      const x = mockSim.x;
+      const zone = x >= 22.2 ? 'exit_fire' : ((x >= 15 && x <= 16.4) ? 'rest_area' : 'corridor');
+      const lr = mockLevel(mockSim.reversals, mockSim.exitDwell, mockSim.crossed);
+      const level = lr[0], reason = lr[1];
+      const duration = Math.max(0, Date.now() / 1000 - mockSim.firstSeen);
+      const vx = mockSim.phase === 'toExit' ? MOCK_SPEED : (mockSim.phase === 'wander' ? mockSim.dir * MOCK_SPEED : 0);
+
+      const state = {
+        track_id: mockSim.id, level: level, room: mockSim.room, zone: zone,
+        reversals: mockSim.reversals, duration: duration,
+        exit_dwell: mockSim.exitDwell, flags: 0,
+      };
+      states.push(state);
+      tracks.push({
+        id: mockSim.id, x: x, y: mockSim.y, vx: vx, vy: 0,
+        speed: Math.abs(vx), heading: vx >= 0 ? 0 : Math.PI, room: mockSim.room,
+      });
+
+      if (level > mockSim.lastLevel) mockSim.events.push(mockMakeEvent(level, reason, state));
+      mockSim.lastLevel = level;
+    }
+
+    applyPayload({
+      t: clockStr(),
+      tracks: tracks,
+      states: states,
+      events: mockSim.events.slice().reverse().slice(0, 10),
+      patrol: {},
+      online: true,
+    });
+  }
+
+  // ---- mock 历史夜（回放页）----
+  function genSimpleTrack(opts) {
+    const pts = [];
+    const dt = 1;
+    let t = opts.tStart, x = opts.xStart, d = opts.dir || -1, rev = 0, guard = 0;
+    pts.push({ t: t, x: x, y: 0.5 });
+    while (rev < opts.reversals && guard++ < 20000) {
+      t += dt; x += d * opts.speed * dt;
+      if (x <= opts.xMin && d < 0) { x = opts.xMin; d = 1; rev++; }
+      else if (x >= opts.xMax && d > 0) { x = opts.xMax; d = -1; rev++; }
+      pts.push({ t: t, x: x, y: 0.5 });
+    }
+    if (opts.endX !== undefined) {
+      while (x < opts.endX && guard++ < 20000) {
+        t += dt; x = Math.min(opts.endX, x + opts.speed * dt);
+        pts.push({ t: t, x: x, y: 0.5 });
+      }
+      for (let i = 0; i < (opts.holdSec || 0); i++) { t += dt; pts.push({ t: t, x: x, y: 0.5 }); }
+    }
+    return pts;
+  }
+
+  function genMock302(tStart) {
+    const pts = [], revTimes = [];
+    const dt = 1, speed = 0.8, xMin = 3.2, xMax = 14.8;
+    let t = tStart, x = 4.2, d = -1, rev = 0, guard = 0;
+    let crossTime = null;
+    pts.push({ t: t, x: x, y: 0.5 });
+    while (rev < 11 && guard++ < 20000) {
+      t += dt; x += d * speed * dt;
+      if (x <= xMin && d < 0) { x = xMin; d = 1; rev++; revTimes.push(t); }
+      else if (x >= xMax && d > 0) { x = xMax; d = -1; rev++; revTimes.push(t); }
+      pts.push({ t: t, x: x, y: 0.5 });
+    }
+    while (x < 23.5 && guard++ < 20000) {
+      t += dt; x = Math.min(23.5, x + speed * dt);
+      if (crossTime === null && x >= ZONES.doorLineX) crossTime = t;
+      pts.push({ t: t, x: x, y: 0.5 });
+    }
+    for (let i = 0; i < 20; i++) { t += dt; pts.push({ t: t, x: x, y: 0.5 }); }
+    return { pts: pts, revTimes: revTimes, crossTime: crossTime };
+  }
+
+  const MOCK_NIGHTS = (function buildMockNights() {
+    const out = [];
+    const now = new Date();
+    const specs = [
+      { offset: 1, rev: 11, exit: true },
+      { offset: 2, rev: 2, exit: false },
+      { offset: 3, rev: 2, exit: false },
+      { offset: 4, rev: 1, exit: false },
+    ];
+    for (const sp of specs) {
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - sp.offset, 23, 40, 0, 0);
+      const t0 = day.getTime() / 1000;
+      const night = dateStr(day);
+      const rows = [], events = [];
+      if (sp.exit) {
+        const r = genMock302(t0);
+        for (const p of r.pts) rows.push({ track_id: 1, room: '302', t: p.t, x: p.x, y: p.y });
+        const p301 = genSimpleTrack({ xStart: 1.2, dir: -1, xMin: 0.6, xMax: 9.0, reversals: 1, speed: 0.8, tStart: t0 - 900 });
+        for (const p of p301) rows.push({ track_id: 2, room: '301', t: p.t, x: p.x, y: p.y });
+        const mk = (n, lv, type, t, rev, msg) => ({
+          event_id: 'mock-' + night + '-' + n, level: lv, type: type, track_id: 1, room: '302',
+          reversals: rev, duration: t - t0, message: msg, t: t,
+        });
+        events.push(mk(1, 1, 'wander', r.revTimes[4], 5, 'L1 302 房 折返 5 次，已持续 ' + Math.round(r.revTimes[4] - t0) + ' 秒'));
+        events.push(mk(2, 2, 'wander', r.revTimes[9], 10, 'L2 302 房 折返 10 次，已持续 ' + Math.round(r.revTimes[9] - t0) + ' 秒'));
+        events.push(mk(3, 3, 'cross_line', r.crossTime, 11, 'L3 302 房 已越过消防门线，请立即查看'));
+      } else {
+        const pts = genSimpleTrack({ xStart: 4.2, dir: -1, xMin: 3.2, xMax: 12.0, reversals: sp.rev, speed: 0.8, tStart: t0 });
+        for (const p of pts) rows.push({ track_id: 1, room: '302', t: p.t, x: p.x, y: p.y });
+      }
+      out.push({ night: night, tracks: rows, events: events });
+    }
+    return out;
+  })();
+
+  const MOCK_ROOMS = [
+    { room: '301', last_night_reversals: 1, baseline: 1.0, nights: 2, baseline_ready: false, pending: false },
+    { room: '302', last_night_reversals: 11, baseline: 2.0, nights: 5, baseline_ready: true, pending: false },
+    { room: '303', last_night_reversals: 0, baseline: 0.0, nights: 6, baseline_ready: true, pending: false },
+    { room: '304', last_night_reversals: 2, baseline: null, nights: 1, baseline_ready: false, pending: true },
+  ];
+
+  async function mockApi(path) {
+    await delay(60);
+    if (path === '/api/nights') {
+      return MOCK_NIGHTS.map(n => ({
+        night: n.night,
+        events: n.events.length,
+        max_level: n.events.reduce((mx, e) => Math.max(mx, Number(e.level) || 0), 0),
+      }));
+    }
+    if (path === '/api/rooms') return MOCK_ROOMS;
+    let m = path.match(/^\/api\/night\/([^/]+)\/tracks$/);
+    if (m) {
+      const n = MOCK_NIGHTS.find(x => x.night === decodeURIComponent(m[1]));
+      return n ? n.tracks : [];
+    }
+    m = path.match(/^\/api\/night\/([^/]+)\/events$/);
+    if (m) {
+      const n = MOCK_NIGHTS.find(x => x.night === decodeURIComponent(m[1]));
+      return n ? n.events : [];
+    }
+    return [];
+  }
+
+  // ============================================================
+  // 路由： #/monitor  #/replay  #/rooms
+  // ============================================================
+  let route = 'monitor';
+
+  function parseRoute() {
+    const h = (location.hash || '').replace(/^#\/?/, '').split('?')[0];
+    return (h === 'replay' || h === 'rooms') ? h : 'monitor';
+  }
+
+  function setRoute(r) {
+    route = r;
+    for (const v of ['monitor', 'replay', 'rooms']) {
+      $('view-' + v).classList.toggle('hidden', v !== r);
+    }
+    document.querySelectorAll('.tabs a').forEach(a => {
+      a.classList.toggle('active', a.getAttribute('data-tab') === r);
+    });
+    $('events').classList.toggle('hidden', r !== 'monitor');
+    if (r === 'monitor') renderMonitor();
+    if (r === 'replay') loadNights(false);
+    if (r === 'rooms') loadRooms();
+  }
+  window.addEventListener('hashchange', () => setRoute(parseRoute()));
+
+  // ============================================================
+  // 主循环
+  // ============================================================
+  let lastFrameTs = 0;
+  function frame(ts) {
+    const dt = lastFrameTs ? Math.min(0.1, (ts - lastFrameTs) / 1000) : 0;
+    lastFrameTs = ts;
+
+    if (route === 'replay' && replay.playing && replay.span > 0) {
+      replay.cur += dt * replay.speed;
+      if (replay.cur >= replay.span) {
+        if (replay.loop) replay.cur = 0;
+        else { replay.cur = replay.span; replay.playing = false; setPlayBtn(); }
+      }
+      renderReplayUI();
+    }
+
+    if (route === 'monitor') drawMonitor(ts);
+    else if (route === 'replay') drawReplay(ts);
+
+    requestAnimationFrame(frame);
+  }
+
+  // ============================================================
+  // 启动
+  // ============================================================
+  if (MOCK) {
+    $('mockBadge').classList.remove('hidden');
+    setInterval(mockTick, 100);
+  } else {
+    connect();
+  }
+
+  setRoute(parseRoute());
+  requestAnimationFrame(frame);
+  setInterval(() => { $('clock').textContent = clockStr(); }, 500);
+  $('clock').textContent = clockStr();
+})();
 </script>
 </body>
 </html>

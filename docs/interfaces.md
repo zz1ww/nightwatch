@@ -90,15 +90,75 @@ CREATE TABLE room_baseline(room TEXT, night TEXT, max_reversals INT,
 
 ## 5. HTTP / WebSocket
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| WS | `/ws` | 5 Hz 推送 `{tracks, states, events, online}` |
-| GET | `/api/health` | 存活检查 |
-| GET | `/api/nights` | 夜列表 |
-| GET | `/api/night/{night}/tracks` | 回放轨迹 |
-| GET | `/api/night/{night}/events` | 事件列表 |
-| GET | `/api/rooms` | 房间与基线 |
-| POST | `/api/events/{id}/ack` | 护理员确认（正常/误报） |
+### 5.1 通用约定
+
+| 项 | 约定 |
+|---|---|
+| `night` | 夜班标签，取**当班开始日**：`2026-12-16` 表示 12-16 20:00 至 12-17 06:00，跨午夜算同一夜 |
+| `t` | Unix epoch 秒（float），全部接口同一基准；events 的 `t` 为事件触发时刻 |
+| 排序 | `/nights` 按 night 倒序；`/tracks`、`/events` 按 t 升序；`/rooms` 按 room 升序 |
+| 空数据 | 合法的 night 但无数据时返回 `[]`，不返回 404 |
+| `room` | 未归属为 `""` |
+
+### 5.2 接口
+
+**WS `/ws`**（5 Hz 推送）
+
+```json
+{"t":"23:47:12","tracks":[...],"states":[...],"events":[...],"patrol":{},"online":true}
+```
+
+**GET `/api/nights`**
+
+```json
+[{"night":"2026-12-16","events":3,"max_level":3}]
+```
+
+**GET `/api/night/{night}/tracks`**
+
+```json
+[{"track_id":1,"t":1765900000.5,"x":4.2,"y":0.5,"room":"302"}]
+```
+
+**GET `/api/night/{night}/events`**
+
+```json
+[{"event_id":"7f3c...","level":2,"type":"wander","room":"302",
+  "t":1765900000.5,"reversals":11,"duration":760.0,
+  "message":"L2 302 折返11次 已观察760秒"}]
+```
+
+**GET `/api/rooms`**
+
+```json
+[{"room":"302","last_night_reversals":11,"baseline":2.0,"nights":5,
+  "baseline_ready":true,"pending":false}]
+```
+
+| 字段 | 含义 |
+|---|---|
+| `last_night_reversals` | 最近一夜该房间最大折返数，无数据为 0 |
+| `baseline` | 最近最多 7 夜的中位数；未就绪时为 `null` |
+| `nights` | 参与基线的夜数 |
+| `baseline_ready` | `nights >= 3` |
+| `pending` | 该房间最近一夜存在 level ≥ 2 且未 ack 的事件 |
+
+`room=""` 的条目排在最后，汇总未归属轨迹；其 `baseline` 为 `null`、`baseline_ready` 为 `false`。
+
+**POST `/api/events/{event_id}/ack`**
+
+```json
+请求 {"label": "normal" | "false_alarm"}
+返回 {"ok": true}
+```
+
+重复 ack 幂等，仍返回 `{"ok": true}`。
+
+**GET `/api/health`**
+
+```json
+{"ok": true, "age": 0.3}
+```
 
 ## 6. 全局约定
 
@@ -115,3 +175,4 @@ CREATE TABLE room_baseline(room TEXT, night TEXT, max_reversals INT,
 | 日期 | 改了什么 | 影响 |
 |---|---|---|
 | 2026-12-14 | 初始版本 v1.0 | — |
+| 2026-12-17 | 明确 HTTP JSON 字段与 `night`/`t` 语义（P0 与 P4 确认） | P0 按此实现 `server.py`，P4 按此对接 |

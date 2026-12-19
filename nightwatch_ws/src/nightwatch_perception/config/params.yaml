@@ -1,12 +1,85 @@
 perception_node:
   ros__parameters:
-    max_range: 6.0
-    min_range: 0.15
-    split_dist: 0.12
-    leg_width_min: 0.06
-    leg_width_max: 0.45
-    pair_dist_min: 0.20
-    pair_dist_max: 0.60
-    assoc_gate: 0.6
-    confirm_hits: 3
-    max_misses: 5
+    # ---- 仓库原有参数（不要改名）----
+    max_range: 6.0          # m，超过视为噪声
+    min_range: 0.15         # m，小于视为车身自身遮挡
+    split_dist: 0.12        # m，相邻点断簇阈值
+    leg_width_min: 0.03     # m，腿部候选簇宽下限
+    leg_width_max: 0.45     # m，腿部候选簇宽上限（长裙/病号服放宽到这里）
+    pair_dist_min: 0.26     # m，两腿最小间距
+    pair_dist_max: 0.60     # m，两腿最大间距
+    assoc_gate: 0.6         # m，帧间关联欧氏门限
+    confirm_hits: 3         # 连续命中 N 帧才确认输出
+    max_misses: 25          # 连续丢失 N 帧删除（2.5 s，能扛过贴墙/并排时的短暂漏检）
+    # ---- P2 追加 ----
+    adaptive_split_factor: 1.2   # 远处相邻光束间距 r*angle_inc 的自适应系数
+    leg_min_points: 3
+    # 远处相邻两束可能覆盖整条腿。两点簇只辅助已确认轨迹，不参与建轨。
+    sparse_leg_min_range: 4.0   # m
+    sparse_leg_rspread_max: 0.04  # m，排除墙面切片
+    sparse_leg_width_max: 0.09    # m
+    sparse_pair_dist_max: 0.50    # m，远处点数恰达下限时收紧宽配对
+    pair_owner_gate: 0.29         # m，分别靠近不同已确认目标的两条腿不配对
+    leg_axis_max_age: 1.5        # s，无匹配的双腿或有效单腿时，腿间方向的有效期
+    leg_rspread_max: 0.12        # 簇内径向跨度上限：滤掉贴墙的墙碎片（假腿）
+    pair_range_diff_max: 0.12    # 两腿距离差上限（同一个人两腿到雷达距离接近）
+    pair_typical_dist: 0.35      # m，期望腿间距
+    pair_angle_diff_max_deg: 25.0
+    pair_cost_norm: 0.6          # 配对置信度归一化
+    pair_confidence_floor: 0.2
+    allow_single_leg: true       # 单腿兜底（另一条腿被遮挡/贴墙）
+    single_leg_confidence: 0.4
+    single_leg_offset: 0.17      # m，单腿检测点相对人中心的横向偏移（双腿半间距）
+    single_leg_sigma: 0.15       # m，单腿检测的等效观测噪声（比成对检测大）
+    single_leg_speed_min: 0.15
+    single_leg_offset_ratio_min: 0.5
+    single_leg_offset_ratio_max: 1.6
+    init_from_single_leg: false  # 单腿检测不新建轨迹，只更新已有轨迹
+    init_from_wide: false        # 宽簇不新建轨迹
+    init_assoc_gate: 0.2         # m，未确认轨迹用更紧的关联门限，防抢别人的检测
+    spawn_min_sep: 0.45          # m，离已有轨迹太近的检测不新建轨迹（防重影）
+    assoc_cost_max: 5.0          # 关联代价上限，超过宁可漏检/滑行，不要硬抢别人的检测
+    wide_cluster_max: 0.9        # m，宽簇上限（轮椅/助行器）
+    wide_cluster_min_points: 5
+    wide_cluster_confidence: 0.5
+    wide_as_person: true
+    obs_noise: 0.05              # 卡尔曼观测噪声 m
+    proc_noise: 3.0              # 卡尔曼过程噪声（加速度标准差 m/s^2）
+    mahalanobis_gate: 4.0        # 马氏距离门限（σ 倍数）
+    init_pos_var: 0.5
+    init_vel_var: 4.0
+    direction_penalty: 1.0       # 反向跳变惩罚，防对向交错串号
+    direction_speed_min: 0.3     # m/s，超过才启用方向惩罚
+    min_det_confidence: 0.0
+    max_predict_dt: 0.5
+    publish_max_missed: 5
+    heading_speed_min: 0.05
+    output_frame: map
+    publish_rate: 10.0           # Hz，断流检查频率。正常情况每帧有效 /scan 发布一次
+    track_stale_timeout: 0.5     # s，scan 断超过它 /tracks 报空
+    clear_after_sec: 1.5         # s，scan 断超过它清空轨迹
+    tf_timeout_sec: 0.02
+    room_max_dist: 5.0           # m，最近房门归属上限（与 rules.yaml 一致）
+
+fake_scan_node:
+  ros__parameters:
+    scenario: cross3             # idle / single / cross3
+    n_beams: 720
+    rate: 10.0
+    range_max: 8.0
+    range_noise: 0.01
+    corridor_x_min: 0.0
+    corridor_x_max: 24.0
+    corridor_y_min: -0.5
+    corridor_y_max: 2.0
+    robot_x: 1.0
+    robot_y: 0.5
+    leg_half_spacing: 0.17
+    leg_radius: 0.06
+    inject_self_occlusion: true
+    self_occ_half_angle_deg: 4.5
+    self_occ_range_min: 0.05
+    self_occ_range_max: 0.14
+    far_noise_beams: 8
+    far_noise_range_min: 6.2
+    publish_static_tf: true

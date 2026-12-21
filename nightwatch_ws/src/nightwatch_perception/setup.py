@@ -22,6 +22,7 @@ setup(
     entry_points={
         'console_scripts': [
             'perception_node = nightwatch_perception.perception_node:main',
+            'fake_scan_node = nightwatch_perception.fake_scan_node:main',
         ],
     },
 )

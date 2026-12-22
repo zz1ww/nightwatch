@@ -156,6 +156,31 @@ ros2 run nightwatch_tools check_zones \
 > `nightwatch_ui/web/index.html` 里的 `ZONES` 仍是固定坐标，**按真实地图改完
 > `zones.yaml` 后要同步改前端**，否则页面画出的位置和真实不符。
 
+### 4.6 里程计标定
+
+`/odom` 由主控板按编码器积分得到，在配置助手（FishBot 二驱主控板）里可改：
+
+| 配置项 | 默认 | 影响 |
+|---|---|---|
+| `wheel_diameter` | 65（mm） | 直线距离比例，越大 odom 走得越远 |
+| `pulse_ration` / `reducate_ration` | 44 / 40.5 | 每脉冲距离，作用同轮径 |
+| `wheel_distance` | 172.75（mm） | 转向角度，越小同样差速下转得越快 |
+| `odom_pub_period` | 50（ms） | odom 周期（20 Hz） |
+
+标定步骤（验收：直行 5 m 误差 < 20 cm）：
+
+1. 地面量 5 m，两端贴胶带；车放在起点、车头对齐，记录 `/odom` 的初始 x/y；
+2. 让车直行到终点，读出 `/odom` 位移 d_odom；
+3. 若偏差 > 0.2 m，按比例改 `wheel_diameter`：`new = old × 5 / d_odom`；
+4. 原地转 360°，比较 odom yaw 变化与实际转角，按比例改 `wheel_distance`：
+   `new = old × Δyaw_odom / Δyaw_real`；
+5. 配置助手写入并重启，复测。
+
+> 初始定位：AMCL 默认以地图原点 (0,0,0) 作为初始位姿
+> （`nav2_params.yaml` 的 `amcl.initial_pose`）。车放在建图起点附近、朝向大致一致时，
+> 行走到有特征的地方后激光会自动纠正；偏差较大就在启动时加 `rviz:=true`，
+> 用 RViz 的 2D Pose Estimate 指一下（或发布 `/initialpose`）。
+
 ---
 
 ## 5. 模块与负责人

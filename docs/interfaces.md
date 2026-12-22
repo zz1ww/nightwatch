@@ -49,7 +49,7 @@
 | `/tracks` | TrackArray | 感知 | 判定 / 巡查 / UI | 10 Hz | Reliable |
 | `/behavior_state` | BehaviorStateArray | 判定 | UI | 5 Hz | Reliable |
 | `/events` | BehaviorEvent | 判定 | UI | 事件 | Reliable |
-| `/cmd_vel` | Twist | 巡查 | 车 | 10 Hz | — |
+| `/cmd_vel` | Twist | Nav2（controller_server；巡查通过 FollowWaypoints 动作驱动） | 车 | 10 Hz | — |
 | `/ui/command` | String | UI | 巡查 | 事件 | Reliable |
 
 > `/scan` 订阅必须使用 `rclpy.qos.qos_profile_sensor_data`。
@@ -190,3 +190,4 @@ CREATE TABLE room_baseline(room TEXT, night TEXT, max_reversals INT,
 | 2026-12-14 | 初始版本 v1.0 | — |
 | 2026-12-17 | 明确 HTTP JSON 字段与 `night`/`t` 语义（P0 与 P4 确认） | P0 按此实现 `server.py`，P4 按此对接 |
 | 2026-12-17 | P0 实现后端：events 增加 `ack` 列；新增 `NIGHTWATCH_DB` / `NIGHTWATCH_WEBHOOK` / `NIGHTWATCH_TZ` 环境变量 | 无破坏性变更 |
+| 2026-12-22 | P1 实现巡查与真车 Nav2 启动：`/cmd_vel` 由 Nav2 发布；巡查改为 Cancel/Resume Nav2 航点，不再直接发速度；新增 `robot_state_publisher` + `odom2tf` + Nav2（AMCL/map_server）启动 | `/cmd_vel` 发布者变化，话题/字段不变；perception 依赖的 `map` TF 由 Nav2 AMCL 提供 |

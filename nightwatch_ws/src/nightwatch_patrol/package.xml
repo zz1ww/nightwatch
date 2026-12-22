@@ -8,8 +8,10 @@
 
   <depend>rclpy</depend>
   <depend>geometry_msgs</depend>
+  <depend>action_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>nav2_msgs</depend>
   <depend>nightwatch_msgs</depend>
-  <exec_depend>nav2_simple_commander</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

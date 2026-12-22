@@ -1,12 +1,23 @@
-# 巡查航点（在 map 坐标系下，P1 建图后填写）
+# 巡查模块参数（负责人：P1 车长）
+# 航点在 map 坐标系下，建图并保存地图后按真实地图填写。
 patrol_node:
   ros__parameters:
-    loop_period: 180.0          # 一圈目标时长，s
-    max_linear: 0.3             # m/s，老人场景限速
+    frame_id: map
+    robot_base_frame: base_link
+
+    # ---- 驻留观察 / 驻守节奏 ----
+    observe_radius: 3.0         # m，发现目标（/tracks）的距离阈值
+    observe_grace: 3.0          # s，目标离开后等这么久才恢复巡查
+    hold_grace: 2.0             # s，L3 消失后等这么久才恢复巡查
+    loop_pause: 2.0             # s，一圈结束或失败后等待多久重新发车
+    dwell_timeout: 300.0        # s，单次观察软上限（超过只告警，不自动离开）
+
+    # ---- 设计限速（实际限速由 nightwatch_bringup/config/nav2_params.yaml 生效）----
+    loop_period: 180.0          # s，一圈的目标时长，超时只告警
+    max_linear: 0.3             # m/s
     max_angular: 0.8            # rad/s
-    observe_radius: 3.0         # 发现人的距离阈值
-    dwell_timeout: 300.0        # 单次观察最长时长
-    waypoints:
-      x: [0.0, 6.0, 12.0, 18.0, 24.0]
-      y: [0.0, 0.0, 0.0, 0.0, 0.0]
-      yaw: [0.0, 0.0, 0.0, 0.0, 0.0]
+
+    # ---- 航点（三个数组等长；按顺序循环）----
+    waypoints_x: [0.0, 6.0, 12.0, 18.0, 24.0]
+    waypoints_y: [0.0, 0.0, 0.0, 0.0, 0.0]
+    waypoints_yaw: [0.0, 0.0, 0.0, 0.0, 0.0]

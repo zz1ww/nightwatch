@@ -36,7 +36,7 @@
                                        │  [nightwatch_ui] ──► 浏览器 / 飞书推送      │
                                        │        ▲                                   │
                                        │        │ /ui/command                       │
-                                       │  [nightwatch_patrol] ──/cmd_vel──► 车       │
+                                       │  [nightwatch_patrol] ──FollowWaypoints──► Nav2 ──/cmd_vel──► 车 │
                                        └────────────────────────────────────────────┘
 ```
 
@@ -111,14 +111,50 @@ ros2 launch nightwatch_bringup bringup_fake.launch.py
 ### 4.4 接真车
 
 ```bash
+# 0. 依赖（没装过再装）
+sudo apt install ros-humble-nav2-bringup ros-humble-robot-state-publisher \
+                 ros-humble-nav2-map-server
+
 # 1. 先确认 micro-ROS Agent 已启动、/scan 与 /odom 有频率
 ros2 topic hz /scan
+ros2 topic hz /odom
 
-# 2. 启动全链路
-ros2 launch nightwatch_bringup bringup_real.launch.py
+# 2. 建图后把 fishbot_map.yaml / .pgm 放进 nightwatch_bringup/maps/，
+#    或启动时用绝对路径指定：
+ros2 launch nightwatch_bringup bringup_real.launch.py map:=$HOME/maps/fishbot_map.yaml
 ```
 
+`bringup_real` 会一起拉起：
+
+| 启动的节点 | 作用 |
+|---|---|
+| `robot_state_publisher` + `odom2tf` | 发布 `base_footprint -> base_link -> laser_link`、`odom -> base_footprint` TF |
+| Nav2（`nav2_bringup`） | map_server + AMCL + 规划/控制/行为，`/cmd_vel` 由它发布 |
+| `nightwatch_perception` / `behavior` / `patrol` / `ui` | 夜巡业务链路 |
+
+巡查航点在 `nightwatch_patrol/config/patrol.yaml` 的 `waypoints_x/y/yaw` 里按真实地图填写
+（改完重新 `colcon build --symlink-install` 或直接改安装目录下的副本）。
+
 > 节点只依赖话题，所以**把整个 workspace 拷到上位机，编译后 `ros2 launch` 就行**，不需要改任何代码。
+> Agent 与雷达驱动不归 `bringup_real` 管，需要单独启动。
+
+### 4.5 标注房间与校验区域
+
+```bash
+# 1. 在 RViz 用 Publish Point 点门的位置（同时运行下面的命令）
+#    建议直接指定源文件，避免写到 install/ 目录
+ros2 run nightwatch_tools label_room 302 \
+  --zones ~/nightwatch/nightwatch_ws/src/nightwatch_bringup/config/zones.yaml
+
+# 2. 校验：区域多边形、门点是否在走廊、门间距、exit/rest 是否重叠
+ros2 run nightwatch_tools check_zones \
+  --zones ~/nightwatch/nightwatch_ws/src/nightwatch_bringup/config/zones.yaml
+```
+
+> `label_room` 会保留 `zones.yaml` 的其余内容与注释，只增改 `rooms` 里的那一行；
+> 校验通过后再重新 `colcon build --symlink-install`（或用 `--zones` 确认路径）。
+> `nightwatch_ui/web/index.html` 里的 `ZONES` 仍是固定坐标，**按真实地图改完
+> `zones.yaml` 后要同步改前端**，否则页面画出的位置和真实不符。
 
 ---
 
@@ -128,7 +164,7 @@ ros2 launch nightwatch_bringup bringup_real.launch.py
 |---|---|---|---|
 | `nightwatch_perception` | P2 感知 | `/scan` | `/tracks` |
 | `nightwatch_behavior` | P3 判定 | `/tracks` + 配置 | `/behavior_state` `/events` |
-| `nightwatch_patrol` | P1 车长 | Nav2 + `/tracks` | `/cmd_vel` |
+| `nightwatch_patrol` | P1 车长 | Nav2 + `/tracks` + `/behavior_state` | Nav2 `FollowWaypoints`（`/cmd_vel` 由 Nav2 发） |
 | `nightwatch_ui` | P0 + P4 | 全部话题 + 数据库 | 网页 / 推送 |
 | `nightwatch_bringup` | P1 车长 | — | launch / 配置 |
 | `nightwatch_tools` | P5 文档 | — | 假数据 / 标注 / 指标 |
@@ -143,7 +179,7 @@ ros2 launch nightwatch_bringup bringup_real.launch.py
 | `/tracks` | `nightwatch_msgs/TrackArray` | 10 Hz |
 | `/behavior_state` | `nightwatch_msgs/BehaviorStateArray` | 5 Hz |
 | `/events` | `nightwatch_msgs/BehaviorEvent` | 事件 |
-| `/cmd_vel` | `geometry_msgs/Twist` | 10 Hz |
+| `/cmd_vel` | `geometry_msgs/Twist` | 10 Hz（Nav2 发布） |
 
 完整字段见 `docs/interfaces.md`。
 

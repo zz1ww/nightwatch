@@ -6,12 +6,21 @@
   <maintainer email="p1@team.local">P1 车长</maintainer>
   <license>MIT</license>
 
+  <depend>rclpy</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>tf2_ros</depend>
+
   <exec_depend>nightwatch_perception</exec_depend>
   <exec_depend>nightwatch_behavior</exec_depend>
   <exec_depend>nightwatch_patrol</exec_depend>
   <exec_depend>nightwatch_ui</exec_depend>
   <exec_depend>nightwatch_tools</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>rviz2</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

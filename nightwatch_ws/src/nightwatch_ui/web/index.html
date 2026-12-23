@@ -1236,8 +1236,8 @@
     if (crossed) return [3, 'cross_line'];
     if (exitDwell >= 60) return [3, 'exit_dwell'];
     if (exitDwell >= 20) return [2, 'exit_dwell'];
-    if (reversals >= 10) return [2, 'reversals'];
-    if (reversals >= 5) return [1, 'reversals'];
+    if (reversals >= 5) return [2, 'reversals'];
+    if (reversals >= 2) return [1, 'reversals'];
     return [0, 'normal'];
   }
 
@@ -1398,8 +1398,8 @@
           event_id: 'mock-' + night + '-' + n, level: lv, type: type, track_id: 1, room: '302',
           reversals: rev, duration: t - t0, message: msg, t: t,
         });
-        events.push(mk(1, 1, 'wander', r.revTimes[4], 5, 'L1 302 房 折返 5 次，已持续 ' + Math.round(r.revTimes[4] - t0) + ' 秒'));
-        events.push(mk(2, 2, 'wander', r.revTimes[9], 10, 'L2 302 房 折返 10 次，已持续 ' + Math.round(r.revTimes[9] - t0) + ' 秒'));
+        events.push(mk(1, 1, 'wander', r.revTimes[1], 2, 'L1 302 房 折返 2 次，已持续 ' + Math.round(r.revTimes[1] - t0) + ' 秒'));
+        events.push(mk(2, 2, 'wander', r.revTimes[4], 5, 'L2 302 房 折返 5 次，已持续 ' + Math.round(r.revTimes[4] - t0) + ' 秒'));
         events.push(mk(3, 3, 'cross_line', r.crossTime, 11, 'L3 302 房 已越过消防门线，请立即查看'));
       } else {
         const pts = genSimpleTrack({ xStart: 4.2, dir: -1, xMin: 3.2, xMax: 12.0, reversals: sp.rev, speed: 0.8, tStart: t0 });

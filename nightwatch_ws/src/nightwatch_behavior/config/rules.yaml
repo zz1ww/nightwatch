@@ -1,9 +1,9 @@
 # 判定阈值（负责人 P3 维护，改动需评审）
 rules:
   L1:
-    reversals: 5
+    reversals: 2
   L2:
-    reversals: 10
+    reversals: 5
     exit_dwell: 20.0
     still_corridor: 180.0
   L3:

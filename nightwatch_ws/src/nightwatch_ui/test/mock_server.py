@@ -52,7 +52,7 @@ EXIT_STOP_X = 23.5
 WALK_SPEED = 2.0                  # mock 加速，方便预览
 IDLE_SEC, EXIT_HOLD_SEC = 4.0, 10.0
 
-L1_REV, L2_REV = 5, 10
+L1_REV, L2_REV = 2, 5
 L2_EXIT_DWELL, L3_EXIT_DWELL = 20.0, 60.0
 
 
@@ -133,13 +133,13 @@ def build_nights():
                 rows.append({"track_id": 2, "room": "301", "t": t, "x": x, "y": 0.5})
             events = [
                 {"event_id": f"mock-{night}-1", "level": 1, "type": "wander",
+                 "track_id": 1, "room": "302", "reversals": 2,
+                 "duration": rev_times[1] - t0, "t": rev_times[1],
+                 "message": f"L1 302 房 折返 2 次，已持续 {round(rev_times[1] - t0)} 秒"},
+                {"event_id": f"mock-{night}-2", "level": 2, "type": "wander",
                  "track_id": 1, "room": "302", "reversals": 5,
                  "duration": rev_times[4] - t0, "t": rev_times[4],
-                 "message": f"L1 302 房 折返 5 次，已持续 {round(rev_times[4] - t0)} 秒"},
-                {"event_id": f"mock-{night}-2", "level": 2, "type": "wander",
-                 "track_id": 1, "room": "302", "reversals": 10,
-                 "duration": rev_times[9] - t0, "t": rev_times[9],
-                 "message": f"L2 302 房 折返 10 次，已持续 {round(rev_times[9] - t0)} 秒"},
+                 "message": f"L2 302 房 折返 5 次，已持续 {round(rev_times[4] - t0)} 秒"},
                 {"event_id": f"mock-{night}-3", "level": 3, "type": "cross_line",
                  "track_id": 1, "room": "302", "reversals": 11,
                  "duration": cross_t - t0, "t": cross_t,

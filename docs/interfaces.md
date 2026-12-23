@@ -73,8 +73,8 @@ door_lines:       # 门线：穿越即 L3
 
 ```yaml
 rules:
-  L1: {reversals: 5}
-  L2: {reversals: 10, exit_dwell: 20.0, still_corridor: 180.0}
+  L1: {reversals: 2}
+  L2: {reversals: 5, exit_dwell: 20.0, still_corridor: 180.0}
   L3: {exit_dwell: 60.0}
 ```
 
@@ -191,3 +191,4 @@ CREATE TABLE room_baseline(room TEXT, night TEXT, max_reversals INT,
 | 2026-12-17 | 明确 HTTP JSON 字段与 `night`/`t` 语义（P0 与 P4 确认） | P0 按此实现 `server.py`，P4 按此对接 |
 | 2026-12-17 | P0 实现后端：events 增加 `ack` 列；新增 `NIGHTWATCH_DB` / `NIGHTWATCH_WEBHOOK` / `NIGHTWATCH_TZ` 环境变量 | 无破坏性变更 |
 | 2026-12-22 | P1 实现巡查与真车 Nav2 启动：`/cmd_vel` 由 Nav2 发布；巡查改为 Cancel/Resume Nav2 航点，不再直接发速度；新增 `robot_state_publisher` + `odom2tf` + Nav2（AMCL/map_server）启动 | `/cmd_vel` 发布者变化，话题/字段不变；perception 依赖的 `map` TF 由 Nav2 AMCL 提供 |
+| 2026-12-23 | 折返等级默认阈值调整：L1 5→2 次、L2 10→5 次（`rules.yaml`） | 同为 2 次折返时提前到 L1、5 次到 L2；事件字段/接口不变 |

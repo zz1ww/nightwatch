@@ -122,8 +122,10 @@ class TestLevelOf(unittest.TestCase):
 
     def test_reversal_levels(self):
         self.assertEqual(self.level(0), (0, 'normal'))
-        self.assertEqual(self.level(5), (1, 'reversals'))
-        self.assertEqual(self.level(10), (2, 'reversals'))
+        self.assertEqual(self.level(1), (0, 'normal'))
+        self.assertEqual(self.level(2), (1, 'reversals'))
+        self.assertEqual(self.level(4), (1, 'reversals'))
+        self.assertEqual(self.level(5), (2, 'reversals'))
         self.assertEqual(self.level(11), (2, 'reversals'))
 
     def test_exit_dwell_levels(self):
@@ -144,9 +146,9 @@ class TestLevelOf(unittest.TestCase):
                                     crossed=True), (3, 'cross_line'))
 
     def test_priority_when_multiple_conditions_match(self):
-        self.assertEqual(self.level(reversals=10, exit_dwell=20.0),
+        self.assertEqual(self.level(reversals=5, exit_dwell=20.0),
                          (2, 'exit_dwell'))
-        self.assertEqual(self.level(reversals=10, still_time=180.0),
+        self.assertEqual(self.level(reversals=5, still_time=180.0),
                          (2, 'reversals'))
         self.assertEqual(self.level(exit_dwell=60.0, still_time=180.0),
                          (3, 'exit_dwell'))
